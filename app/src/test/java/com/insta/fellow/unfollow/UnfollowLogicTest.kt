@@ -120,4 +120,24 @@ class UnfollowLogicTest {
         assertTrue(script.contains("NOT_FOLLOWING"))
         assertTrue(script.contains("FOLLOWING"))
     }
+
+    @Test
+    fun debugLogger_filtersHarmlessBrowserNoiseOnly() {
+        val logger = com.insta.fellow.debug.DebugLogger
+        assertTrue(logger.isHarmlessBrowserNoise("Error with Permissions-Policy header: Unrecognized feature: 'usb'."))
+        assertTrue(logger.isHarmlessBrowserNoise("Permissions policy violation: unload is not allowed in this document."))
+        assertTrue(logger.isHarmlessBrowserNoise("Origin trial controlled feature not enabled: 'foo'."))
+        assertFalse(logger.isHarmlessBrowserNoise("TypeError: Cannot read properties of undefined"))
+        assertFalse(logger.isHarmlessBrowserNoise("Failed to load resource: status 403"))
+    }
+
+    @Test
+    fun cooldownRangeSec_clampsAndAppliesPlusMinusTwo() {
+        assertEquals(1..5, UnfollowConfig.cooldownRangeSec(3))
+        assertEquals(2..6, UnfollowConfig.cooldownRangeSec(4))
+        assertEquals(6..10, UnfollowConfig.cooldownRangeSec(8))
+        assertEquals(23..27, UnfollowConfig.cooldownRangeSec(25))
+        assertEquals(1..5, UnfollowConfig.cooldownRangeSec(0))
+        assertEquals(23..27, UnfollowConfig.cooldownRangeSec(99))
+    }
 }

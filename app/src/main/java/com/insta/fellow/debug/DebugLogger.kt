@@ -75,6 +75,21 @@ object DebugLogger {
             .take(500)
     }
 
+    /**
+     * Filters out known harmless Chromium/Instagram header warnings so the debug log
+     * focuses on actionable auth, navigation, queue, and JavaScript runtime issues.
+     */
+    internal fun isHarmlessBrowserNoise(message: String): Boolean {
+        val lower = message.lowercase(Locale.US)
+        return HARMLESS_CONSOLE_PATTERNS.any { it in lower }
+    }
+
+    private val HARMLESS_CONSOLE_PATTERNS = listOf(
+        "error with permissions-policy header: unrecognized feature:",
+        "permissions policy violation: unload is not allowed",
+        "origin trial controlled feature not enabled",
+    )
+
     fun formatReport(
         appVersion: String,
         packageName: String,

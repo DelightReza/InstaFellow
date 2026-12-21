@@ -4,8 +4,10 @@ object UnfollowConfig {
     const val INSTAGRAM_HOME_URL = "https://www.instagram.com/"
     const val INSTAGRAM_LOGIN_URL = "https://www.instagram.com/accounts/login/"
     const val MAX_UNFOLLOWS_PER_SESSION = 25
-    const val COOLDOWN_MIN_MS = 8_000L
-    const val COOLDOWN_MAX_MS = 20_000L
+    const val COOLDOWN_BASE_MIN_SEC = 3
+    const val COOLDOWN_BASE_MAX_SEC = 25
+    const val COOLDOWN_DEFAULT_BASE_SEC = 8
+    const val COOLDOWN_JITTER_SEC = 2
     const val SHORT_PAUSE_MIN_MS = 2_200L
     const val SHORT_PAUSE_MAX_MS = 4_200L
     const val MICRO_DELAY_MIN_MS = 800L
@@ -14,6 +16,13 @@ object UnfollowConfig {
     const val KEYSTROKE_MAX_MS = 175L
     const val SEARCH_SETTLE_MIN_MS = 2_000L
     const val SEARCH_SETTLE_MAX_MS = 3_600L
+
+    fun cooldownRangeSec(baseSeconds: Int): IntRange {
+        val clamped = baseSeconds.coerceIn(COOLDOWN_BASE_MIN_SEC, COOLDOWN_BASE_MAX_SEC)
+        val minSec = (clamped - COOLDOWN_JITTER_SEC).coerceAtLeast(1)
+        val maxSec = clamped + COOLDOWN_JITTER_SEC
+        return minSec..maxSec
+    }
 }
 
 enum class UnfollowStep {
@@ -62,6 +71,7 @@ data class UnfollowUiState(
     val remainingQueue: List<String> = emptyList(),
     val unfollowedCount: Int = 0,
     val skippedCount: Int = 0,
+    val cooldownBaseSeconds: Int = UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
     val cooldownTotalSeconds: Int = 0,
     val cooldownSecondsLeft: Int = 0,
     val statusDetail: String? = null,

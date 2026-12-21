@@ -36,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,7 @@ import com.insta.fellow.ui.theme.TextPrimary
 import com.insta.fellow.ui.theme.TextSecondary
 import com.insta.fellow.ui.theme.VioletLight
 import com.insta.fellow.ui.theme.VioletPrimary
+import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowUiState
 
@@ -74,6 +77,7 @@ fun UnfollowControlSheet(
     onStop: () -> Unit,
     onDone: () -> Unit,
     onOpenLog: () -> Unit,
+    onCooldownChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -110,6 +114,7 @@ fun UnfollowControlSheet(
                         state = state,
                         onStart = onStartOrResume,
                         onOpenLog = onOpenLog,
+                        onCooldownChanged = onCooldownChanged,
                     )
                     SheetMode.ACTIVE -> ActiveQueueContent(
                         state = state,
@@ -118,6 +123,7 @@ fun UnfollowControlSheet(
                         onSkip = onSkip,
                         onStop = onStop,
                         onOpenLog = onOpenLog,
+                        onCooldownChanged = onCooldownChanged,
                     )
                     SheetMode.BLOCKED -> BlockedContent(
                         state = state,
@@ -223,7 +229,9 @@ private fun ReadyContent(
     state: UnfollowUiState,
     onStart: () -> Unit,
     onOpenLog: () -> Unit,
+    onCooldownChanged: (Int) -> Unit,
 ) {
+    val range = UnfollowConfig.cooldownRangeSec(state.cooldownBaseSeconds)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -231,6 +239,8 @@ private fun ReadyContent(
                     R.string.queue_ready_subtitle,
                     state.remainingQueue.size,
                     state.maxPerSession,
+                    range.first,
+                    range.last,
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
@@ -241,6 +251,10 @@ private fun ReadyContent(
                 color = TextDim,
             )
         }
+        CooldownSliderSection(
+            baseSeconds = state.cooldownBaseSeconds,
+            onValueChange = onCooldownChanged,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -283,6 +297,7 @@ private fun ActiveQueueContent(
     onSkip: () -> Unit,
     onStop: () -> Unit,
     onOpenLog: () -> Unit,
+    onCooldownChanged: (Int) -> Unit,
 ) {
     val target = state.currentUsername ?: ""
     val stepLabel = when (state.step) {
@@ -373,6 +388,13 @@ private fun ActiveQueueContent(
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
             color = TextMuted,
         )
+
+        if (!state.isRunning) {
+            CooldownSliderSection(
+                baseSeconds = state.cooldownBaseSeconds,
+                onValueChange = onCooldownChanged,
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -589,5 +611,43 @@ private fun LogChipButton(
                 color = VioletLight,
             )
         }
+    }
+}
+
+@Composable
+private fun CooldownSliderSection(
+    baseSeconds: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    val range = UnfollowConfig.cooldownRangeSec(baseSeconds)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = stringResource(
+                R.string.cooldown_slider_label,
+                baseSeconds,
+                range.first,
+                range.last,
+            ),
+            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
+            color = VioletLight,
+            modifier = Modifier.testTag("cooldown_slider_label"),
+        )
+        Slider(
+            value = baseSeconds.toFloat(),
+            onValueChange = { onValueChange(kotlin.math.round(it).toInt()) },
+            valueRange = UnfollowConfig.COOLDOWN_BASE_MIN_SEC.toFloat()..UnfollowConfig.COOLDOWN_BASE_MAX_SEC.toFloat(),
+            steps = (UnfollowConfig.COOLDOWN_BASE_MAX_SEC - UnfollowConfig.COOLDOWN_BASE_MIN_SEC) - 1,
+            colors = SliderDefaults.colors(
+                thumbColor = VioletLight,
+                activeTrackColor = VioletPrimary,
+                inactiveTrackColor = SurfaceHover,
+                activeTickColor = VioletLight.copy(alpha = 0.4f),
+                inactiveTickColor = BorderSubtle,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("cooldown_slider"),
+        )
     }
 }

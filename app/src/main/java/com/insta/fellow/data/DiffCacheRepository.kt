@@ -114,11 +114,31 @@ class DiffCacheRepository(context: Context) {
         prefs.edit().remove(KEY_DISABLED_ACCOUNTS).apply()
     }
 
+    fun loadCooldownBaseSec(): Int {
+        val stored = prefs.getInt(
+            KEY_COOLDOWN_BASE_SEC,
+            com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
+        )
+        return stored.coerceIn(
+            com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MIN_SEC,
+            com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MAX_SEC,
+        )
+    }
+
+    fun saveCooldownBaseSec(seconds: Int) {
+        val clamped = seconds.coerceIn(
+            com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MIN_SEC,
+            com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MAX_SEC,
+        )
+        prefs.edit().putInt(KEY_COOLDOWN_BASE_SEC, clamped).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "igfollowers_prefs"
         private const val KEY_CACHED_DIFF = "igfollowers_cached_diff"
         private const val KEY_ACTIVITY_LOG = "igfollowers_activity_log"
         private const val KEY_DISABLED_ACCOUNTS = "igfollowers_disabled_accounts"
+        private const val KEY_COOLDOWN_BASE_SEC = "igfollowers_cooldown_base_sec"
         private const val MAX_LOG_ENTRIES = 250
     }
 }

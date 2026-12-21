@@ -39,6 +39,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         UnfollowUiState(
             isLoggedIn = InstagramAuthHelper.isLoggedIn(),
             step = if (InstagramAuthHelper.isLoggedIn()) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
+            cooldownBaseSeconds = cacheRepository.loadCooldownBaseSec(),
             activityLog = cacheRepository.loadActivityLog(),
         ),
     )
@@ -201,6 +202,15 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     fun clearActivityLog() {
         cacheRepository.clearActivityLog()
         _uiState.update { it.copy(activityLog = emptyList()) }
+    }
+
+    fun setCooldownBaseSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(
+            UnfollowConfig.COOLDOWN_BASE_MIN_SEC,
+            UnfollowConfig.COOLDOWN_BASE_MAX_SEC,
+        )
+        cacheRepository.saveCooldownBaseSec(clamped)
+        _uiState.update { it.copy(cooldownBaseSeconds = clamped) }
     }
 
     fun browserGoBack() {
@@ -753,11 +763,12 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun runCooldownCountdown() {
-        val totalMs = Random.nextLong(
-            UnfollowConfig.COOLDOWN_MIN_MS,
-            UnfollowConfig.COOLDOWN_MAX_MS + 1L,
+        val range = UnfollowConfig.cooldownRangeSec(_uiState.value.cooldownBaseSeconds)
+        val totalSec = Random.nextInt(range.first, range.last + 1).coerceAtLeast(1)
+        DebugLogger.log(
+            DebugTag.QUEUE,
+            "Cooldown ${totalSec}s (target ${_uiState.value.cooldownBaseSeconds}s, range ${range.first}-${range.last}s)",
         )
-        val totalSec = (totalMs / 1000L).toInt().coerceAtLeast(1)
         _uiState.update {
             it.copy(
                 step = UnfollowStep.WAITING_COOLDOWN,

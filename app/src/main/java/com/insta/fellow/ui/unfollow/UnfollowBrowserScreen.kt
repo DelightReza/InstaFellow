@@ -247,12 +247,14 @@ fun UnfollowBrowserScreen(
 
                             override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                                 val msg = consoleMessage ?: return false
-                                if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
-                                    msg.messageLevel() == ConsoleMessage.MessageLevel.WARNING
+                                val text = msg.message().orEmpty()
+                                if ((msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
+                                        msg.messageLevel() == ConsoleMessage.MessageLevel.WARNING) &&
+                                    !DebugLogger.isHarmlessBrowserNoise(text)
                                 ) {
                                     DebugLogger.log(
                                         DebugTag.JS,
-                                        "${msg.messageLevel().name}: ${msg.message()}",
+                                        "${msg.messageLevel().name}: $text",
                                     )
                                 }
                                 return true
@@ -363,6 +365,7 @@ fun UnfollowBrowserScreen(
                     onStop = { viewModel.stopQueue() },
                     onDone = onNavigateBack,
                     onOpenLog = { viewModel.toggleActivityLog(true) },
+                    onCooldownChanged = { seconds -> viewModel.setCooldownBaseSeconds(seconds) },
                 )
             }
         }

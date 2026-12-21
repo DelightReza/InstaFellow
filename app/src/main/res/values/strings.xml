@@ -78,7 +78,8 @@
 
     <string name="login_prompt_title">Sign in to Instagram</string>
     <string name="login_prompt_desc">Log in directly on Instagram above to begin. Your cookies stay saved on this device until you log out.</string>
-    <string name="queue_ready_subtitle">%1$d queued \u2022 max %2$d/session \u2022 8\u201320s human delays</string>
+    <string name="queue_ready_subtitle">%1$d queued \u2022 max %2$d/session \u2022 %3$d\u2013%4$ds cooldown</string>
+    <string name="cooldown_slider_label">Cooldown: %1$ds (%2$d\u2013%3$ds random)</string>
     <string name="queue_stats_format">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
 
     <string name="step_idle">Ready to start</string>
