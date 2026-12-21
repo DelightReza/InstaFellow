@@ -150,6 +150,29 @@ object FollowsLogic {
     fun isValidUsername(username: String): Boolean = VALID_USERNAME_RE.matches(username)
 
     /**
+     * Parses a comma-, semicolon-, or whitespace-separated username list (stripping optional `@`),
+     * returning deduplicated valid usernames (preserving first-seen order) and any invalid tokens.
+     */
+    fun parseUsernameListInput(raw: String): Pair<List<String>, List<String>> {
+        val tokens = raw.split(Regex("""[\s,;]+"""))
+            .map { it.trim().removePrefix("@") }
+            .filter { it.isNotEmpty() }
+        val valid = mutableListOf<String>()
+        val seenValid = mutableSetOf<String>()
+        val invalid = mutableListOf<String>()
+        for (token in tokens) {
+            if (isValidUsername(token)) {
+                if (seenValid.add(token.lowercase())) {
+                    valid.add(token)
+                }
+            } else {
+                invalid.add(token)
+            }
+        }
+        return valid to invalid
+    }
+
+    /**
      * Returns usernames present in [following] that are not in [followers]
      * and not in [excludedUsernames] (matched case-insensitively).
      */

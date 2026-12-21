@@ -18,6 +18,8 @@ data class FollowerCheckerUiState(
     val diff: List<String>? = null,
     val disabledAccounts: List<String> = emptyList(),
     val excludedFromLastCompare: Int = 0,
+    val exceptionList: List<String> = emptyList(),
+    val exceptionsExcludedFromLastCompare: Int = 0,
     val compareError: String? = null,
     val copiedUsername: String? = null,
 ) {

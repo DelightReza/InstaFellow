@@ -170,4 +170,13 @@ class FollowsLogicTest {
             FollowsLogic.compareFollows(followers, following, excluded),
         )
     }
+
+    @Test
+    fun parseUsernameListInput_splitsStripsAtDeduplicatesAndReportsInvalid() {
+        val (valid, invalid) = FollowsLogic.parseUsernameListInput(
+            "@BestFriend, creator_1\nBESTFRIEND; brand.io   bad!name  ../oops",
+        )
+        assertEquals(listOf("BestFriend", "creator_1", "brand.io"), valid)
+        assertEquals(listOf("bad!name", "../oops"), invalid)
+    }
 }

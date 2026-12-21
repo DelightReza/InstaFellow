@@ -37,6 +37,7 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         FollowerCheckerUiState(
             diff = cacheRepository.loadDiff(),
             disabledAccounts = cacheRepository.loadDisabledAccounts(),
+            exceptionList = cacheRepository.loadExceptionList(),
         ),
     )
     val uiState: StateFlow<FollowerCheckerUiState> = _uiState.asStateFlow()
@@ -116,14 +117,24 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
 
         try {
             val rawResult = FollowsLogic.compareFollows(followers, following)
-            val excludedSet = current.disabledAccounts.toSet()
-            val result = FollowsLogic.compareFollows(followers, following, excludedSet)
-            val excludedCount = (rawResult.size - result.size).coerceAtLeast(0)
+            val withoutDisabled = FollowsLogic.compareFollows(
+                followers,
+                following,
+                current.disabledAccounts.toSet(),
+            )
+            val result = FollowsLogic.compareFollows(
+                followers,
+                withoutDisabled,
+                current.exceptionList.toSet(),
+            )
+            val disabledExcludedCount = (rawResult.size - withoutDisabled.size).coerceAtLeast(0)
+            val exceptionsExcludedCount = (withoutDisabled.size - result.size).coerceAtLeast(0)
             cacheRepository.saveDiff(result)
             _uiState.update {
                 it.copy(
                     diff = result,
-                    excludedFromLastCompare = excludedCount,
+                    excludedFromLastCompare = disabledExcludedCount,
+                    exceptionsExcludedFromLastCompare = exceptionsExcludedCount,
                     compareError = null,
                 )
             }
@@ -132,6 +143,7 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
                 it.copy(
                     diff = emptyList(),
                     excludedFromLastCompare = 0,
+                    exceptionsExcludedFromLastCompare = 0,
                     compareError = app.getString(R.string.error_parse_files),
                 )
             }
@@ -144,6 +156,7 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         _uiState.update { state ->
             FollowerCheckerUiState(
                 disabledAccounts = state.disabledAccounts,
+                exceptionList = state.exceptionList,
             )
         }
     }
@@ -193,6 +206,76 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
     fun clearDisabledAccounts() {
         cacheRepository.clearDisabledAccounts()
         _uiState.update { it.copy(disabledAccounts = emptyList(), excludedFromLastCompare = 0) }
+    }
+
+    /**
+     * Parses and saves one or more comma/space/newline-separated usernames into the Exception List,
+     * immediately removing them from the current results/queue. Returns an error string on failure,
+     * or `null` when at least one new username was added.
+     */
+    fun addExceptionsFromInput(rawInput: String): String? {
+        val app = getApplication<Application>()
+        val (valid, invalid) = FollowsLogic.parseUsernameListInput(rawInput)
+        if (invalid.isNotEmpty()) {
+            return app.getString(R.string.error_exception_invalid, invalid.first())
+        }
+        if (valid.isEmpty()) {
+            return app.getString(R.string.error_exception_empty)
+        }
+
+        val current = _uiState.value
+        val existingLower = current.exceptionList.mapTo(HashSet()) { it.lowercase() }
+        val newlyAdded = valid.filter { existingLower.add(it.lowercase()) }
+        if (newlyAdded.isEmpty()) {
+            return app.getString(R.string.error_exception_duplicate)
+        }
+
+        val newlyAddedLower = newlyAdded.mapTo(HashSet()) { it.lowercase() }
+        val nextExceptions = (newlyAdded + current.exceptionList).distinctBy { it.lowercase() }
+        cacheRepository.saveExceptionList(nextExceptions)
+
+        val currentDiff = current.diff
+        val nextDiff = currentDiff?.filterNot { it.lowercase() in newlyAddedLower }
+        if (nextDiff != null && nextDiff.size != currentDiff.size) {
+            cacheRepository.saveDiff(nextDiff)
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                exceptionList = nextExceptions,
+                diff = nextDiff ?: state.diff,
+            )
+        }
+
+        val msg = if (newlyAdded.size == 1) {
+            app.getString(R.string.msg_added_exception, newlyAdded.first())
+        } else {
+            app.getString(R.string.msg_added_exceptions_many, newlyAdded.size)
+        }
+        viewModelScope.launch {
+            _messages.emit(UiMessage.Text(msg))
+        }
+        return null
+    }
+
+    fun addExceptionAccount(username: String) {
+        addExceptionsFromInput(username)
+    }
+
+    fun removeExceptionAccount(username: String) {
+        _uiState.update { state ->
+            val next = state.exceptionList.filterNot { it.equals(username, ignoreCase = true) }
+            if (next.size == state.exceptionList.size) return@update state
+            cacheRepository.saveExceptionList(next)
+            state.copy(exceptionList = next)
+        }
+    }
+
+    fun clearExceptionList() {
+        cacheRepository.clearExceptionList()
+        _uiState.update {
+            it.copy(exceptionList = emptyList(), exceptionsExcludedFromLastCompare = 0)
+        }
     }
 
     fun onUsernameCopied(username: String) {

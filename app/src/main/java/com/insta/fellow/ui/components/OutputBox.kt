@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +48,7 @@ fun OutputBox(
     copiedUsername: String?,
     onOpenProfile: (String) -> Unit,
     onCopyUsername: (String) -> Unit,
+    onAddException: (String) -> Unit = {},
     onRemoveAccount: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,6 +78,7 @@ fun OutputBox(
                     } else {
                         stringResource(R.string.cd_copy_username, username)
                     }
+                    val exceptionCd = stringResource(R.string.cd_add_exception, username)
                     val removeCd = stringResource(R.string.cd_remove_username, username)
 
                     Row(
@@ -98,7 +101,7 @@ fun OutputBox(
                                 .weight(1f)
                                 .clickable { onOpenProfile(username) }
                                 .semantics { contentDescription = openProfileCd }
-                                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                         )
 
                         IconButton(
@@ -113,6 +116,18 @@ fun OutputBox(
                                 },
                                 contentDescription = copyCd,
                                 tint = if (isCopied) VioletLight else TextDim,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onAddException(username) },
+                            modifier = Modifier.testTag("exception_button_$index"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Shield,
+                                contentDescription = exceptionCd,
+                                tint = TextDim,
                                 modifier = Modifier.size(18.dp),
                             )
                         }

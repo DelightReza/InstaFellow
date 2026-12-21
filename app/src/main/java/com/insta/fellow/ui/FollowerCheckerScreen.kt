@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PersonOff
@@ -76,6 +77,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.insta.fellow.R
 import com.insta.fellow.ui.components.AboutSection
 import com.insta.fellow.ui.components.DisabledAccountsSheet
+import com.insta.fellow.ui.components.ExceptionListSheet
 import com.insta.fellow.ui.components.FileUploadCard
 import com.insta.fellow.ui.components.FooterSection
 import com.insta.fellow.ui.components.HowToUseSection
@@ -120,6 +122,7 @@ fun FollowerCheckerScreen(
     val coroutineScope = rememberCoroutineScope()
     var showLogSheet by remember { mutableStateOf(false) }
     var showDisabledSheet by remember { mutableStateOf(false) }
+    var showExceptionSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
 
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
@@ -380,6 +383,7 @@ fun FollowerCheckerScreen(
                             openUrl("https://www.instagram.com/$username/")
                         },
                         onCopyUsername = copyUsername,
+                        onAddException = { username -> viewModel.addExceptionAccount(username) },
                         onRemoveAccount = { index -> viewModel.removeAccount(index) },
                     )
 
@@ -410,6 +414,22 @@ fun FollowerCheckerScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted,
                                 modifier = Modifier.testTag("excluded_count_text"),
+                            )
+                        }
+                        if (uiState.exceptionsExcludedFromLastCompare > 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (uiState.exceptionsExcludedFromLastCompare == 1) {
+                                    stringResource(R.string.exceptions_excluded_one)
+                                } else {
+                                    stringResource(
+                                        R.string.exceptions_excluded_many,
+                                        uiState.exceptionsExcludedFromLastCompare,
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                modifier = Modifier.testTag("exceptions_excluded_count_text"),
                             )
                         }
                     }
@@ -504,56 +524,80 @@ fun FollowerCheckerScreen(
                         }
                     }
 
-                    if (activityLog.isNotEmpty() || uiState.disabledAccounts.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.Center,
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        TextButton(
+                            onClick = { showExceptionSheet = true },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("home_exception_list_button"),
                         ) {
-                            if (activityLog.isNotEmpty()) {
-                                TextButton(
-                                    onClick = { showLogSheet = true },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("home_activity_log_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.History,
-                                        contentDescription = null,
-                                        tint = TextMuted,
-                                        modifier = Modifier.size(16.dp),
+                            Icon(
+                                imageVector = Icons.Outlined.Shield,
+                                contentDescription = null,
+                                tint = if (uiState.exceptionList.isNotEmpty()) VioletLight else TextMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (uiState.exceptionList.isEmpty()) {
+                                    stringResource(R.string.action_exception_list)
+                                } else {
+                                    stringResource(
+                                        R.string.action_exception_list_count,
+                                        uiState.exceptionList.size,
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_view_log, activityLog.size),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = TextMuted,
-                                    )
-                                }
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (uiState.exceptionList.isNotEmpty()) VioletLight else TextMuted,
+                            )
+                        }
+                        if (activityLog.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showLogSheet = true },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("home_activity_log_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.action_view_log, activityLog.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextMuted,
+                                )
                             }
-                            if (uiState.disabledAccounts.isNotEmpty()) {
-                                TextButton(
-                                    onClick = { showDisabledSheet = true },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("home_disabled_accounts_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PersonOff,
-                                        contentDescription = null,
-                                        tint = TextMuted,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(
-                                            R.string.action_disabled_accounts,
-                                            uiState.disabledAccounts.size,
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = TextMuted,
-                                    )
-                                }
+                        }
+                        if (uiState.disabledAccounts.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showDisabledSheet = true },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("home_disabled_accounts_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PersonOff,
+                                    contentDescription = null,
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.action_disabled_accounts,
+                                        uiState.disabledAccounts.size,
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextMuted,
+                                )
                             }
                         }
                     }
@@ -584,6 +628,16 @@ fun FollowerCheckerScreen(
             onRestoreAccount = { username -> viewModel.restoreDisabledAccount(username) },
             onClearAll = { viewModel.clearDisabledAccounts() },
             onDismiss = { showDisabledSheet = false },
+        )
+    }
+
+    if (showExceptionSheet) {
+        ExceptionListSheet(
+            usernames = uiState.exceptionList,
+            onAddUsernames = { raw -> viewModel.addExceptionsFromInput(raw) },
+            onRemoveAccount = { username -> viewModel.removeExceptionAccount(username) },
+            onClearAll = { viewModel.clearExceptionList() },
+            onDismiss = { showExceptionSheet = false },
         )
     }
 

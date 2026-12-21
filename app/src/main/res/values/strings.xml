@@ -159,4 +159,23 @@
     <string name="notif_stats_short">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
     <string name="cd_enter_pip">Open Picture-in-Picture mini window</string>
     <string name="pip_stats_short">%1$d/%2$d \u2022 %3$d left</string>
+
+    <!-- Exception List -->
+    <string name="action_exception_list">Exceptions</string>
+    <string name="action_exception_list_count">Exceptions (%1$d)</string>
+    <string name="exception_list_title">Exception List</string>
+    <string name="exception_list_desc">Protected accounts are skipped during Compare and removed from your unfollow queue.</string>
+    <string name="exception_list_empty">No exceptions yet. Add friends, brands, or creators you never want to unfollow.</string>
+    <string name="exception_input_label">Username(s)</string>
+    <string name="exception_input_hint">e.g. bestfriend, @creator</string>
+    <string name="action_add">Add</string>
+    <string name="cd_add_exception">Add %1$s to exception list</string>
+    <string name="cd_remove_exception">Remove %1$s from exception list</string>
+    <string name="msg_added_exception">Added @%1$s to exception list</string>
+    <string name="msg_added_exceptions_many">Added %1$d accounts to exception list</string>
+    <string name="error_exception_empty">Enter at least one Instagram username.</string>
+    <string name="error_exception_invalid">Invalid username: %1$s</string>
+    <string name="error_exception_duplicate">Already in your exception list.</string>
+    <string name="exceptions_excluded_one">1 exception skipped</string>
+    <string name="exceptions_excluded_many">%1$d exceptions skipped</string>
 </resources>

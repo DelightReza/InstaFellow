@@ -114,6 +114,34 @@ class DiffCacheRepository(context: Context) {
         prefs.edit().remove(KEY_DISABLED_ACCOUNTS).apply()
     }
 
+    fun loadExceptionList(): List<String> {
+        val raw = prefs.getString(KEY_EXCEPTION_LIST, null) ?: return emptyList()
+        return try {
+            val element = Json.parseToJsonElement(raw)
+            if (element is JsonArray && element.all { it is JsonPrimitive && it.isString }) {
+                element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    .distinctBy { it.lowercase() }
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveExceptionList(usernames: List<String>) {
+        val unique = usernames
+            .map { it.trim().removePrefix("@") }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+        val array = JsonArray(unique.map { JsonPrimitive(it) })
+        prefs.edit().putString(KEY_EXCEPTION_LIST, Json.encodeToString(array)).apply()
+    }
+
+    fun clearExceptionList() {
+        prefs.edit().remove(KEY_EXCEPTION_LIST).apply()
+    }
+
     fun loadCooldownBaseSec(): Int {
         val stored = prefs.getInt(
             KEY_COOLDOWN_BASE_SEC,
@@ -138,6 +166,7 @@ class DiffCacheRepository(context: Context) {
         private const val KEY_CACHED_DIFF = "igfollowers_cached_diff"
         private const val KEY_ACTIVITY_LOG = "igfollowers_activity_log"
         private const val KEY_DISABLED_ACCOUNTS = "igfollowers_disabled_accounts"
+        private const val KEY_EXCEPTION_LIST = "igfollowers_exception_list"
         private const val KEY_COOLDOWN_BASE_SEC = "igfollowers_cooldown_base_sec"
         private const val MAX_LOG_ENTRIES = 250
     }
