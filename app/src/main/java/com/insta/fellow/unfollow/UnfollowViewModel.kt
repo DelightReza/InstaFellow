@@ -52,6 +52,24 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private var loopJob: Job? = null
     private var onRemoveFromMainDiff: ((String) -> Unit)? = null
     private var onSaveDisabledAccount: ((String) -> Unit)? = null
+    private var queueServiceStarted = false
+
+    init {
+        viewModelScope.launch {
+            UnfollowQueueController.commands.collect { command ->
+                when (command) {
+                    QueueCommand.PAUSE -> pauseQueue()
+                    QueueCommand.RESUME -> startOrResumeQueue()
+                    QueueCommand.STOP -> stopQueue()
+                }
+            }
+        }
+        viewModelScope.launch {
+            _uiState.collect { state ->
+                syncNotificationService(state)
+            }
+        }
+    }
 
     fun attachWebView(
         webView: WebView,
@@ -890,10 +908,69 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         delay(delayMs)
     }
 
-    private fun getString(resId: Int): String = getApplication<Application>().getString(resId)
+    private fun syncNotificationService(state: UnfollowUiState) {
+        val active = state.isRunning || state.isPausedOrInterrupted
+        val app = getApplication<Application>()
+        if (!active) {
+            UnfollowQueueController.clear()
+            if (queueServiceStarted) {
+                queueServiceStarted = false
+                UnfollowQueueService.stop(app)
+            }
+            return
+        }
+
+        val target = state.currentUsername.orEmpty()
+        val statusText = when (state.step) {
+            UnfollowStep.OPENING_INSTAGRAM -> getString(R.string.step_opening_instagram)
+            UnfollowStep.OPENING_PROFILE -> getString(R.string.step_opening_profile)
+            UnfollowStep.OPENING_FOLLOWING -> getString(R.string.step_opening_following)
+            UnfollowStep.SEARCHING_USER -> getString(R.string.step_searching_user, target)
+            UnfollowStep.OPENING_USER_PROFILE -> getString(R.string.step_opening_user_profile, target)
+            UnfollowStep.CLICKING_FOLLOWING -> getString(R.string.step_clicking_following)
+            UnfollowStep.CONFIRMING_UNFOLLOW -> getString(R.string.step_confirming_unfollow)
+            UnfollowStep.RETURNING_TO_LIST -> getString(R.string.step_returning_to_list)
+            UnfollowStep.WAITING_COOLDOWN -> getString(R.string.step_waiting_cooldown, state.cooldownSecondsLeft)
+            UnfollowStep.PAUSED -> state.statusDetail ?: getString(R.string.step_paused)
+            UnfollowStep.ACTION_BLOCKED -> getString(R.string.step_action_blocked)
+            else -> ""
+        }
+
+        UnfollowQueueController.updateSnapshot(
+            QueueNotificationSnapshot(
+                active = true,
+                isRunning = state.isRunning,
+                isPaused = state.step == UnfollowStep.PAUSED,
+                isActionBlocked = state.step == UnfollowStep.ACTION_BLOCKED,
+                currentUsername = state.currentUsername,
+                statusText = statusText,
+                unfollowedCount = state.unfollowedCount,
+                maxPerSession = state.maxPerSession,
+                skippedCount = state.skippedCount,
+                remainingCount = state.remainingQueue.size,
+                cooldownSecondsLeft = state.cooldownSecondsLeft,
+                cooldownTotalSeconds = state.cooldownTotalSeconds,
+            ),
+        )
+
+        if (!queueServiceStarted && state.isRunning) {
+            queueServiceStarted = true
+            UnfollowQueueService.start(app)
+        }
+    }
+
+    private fun getString(resId: Int, vararg formatArgs: Any): String {
+        val app = getApplication<Application>()
+        return if (formatArgs.isEmpty()) app.getString(resId) else app.getString(resId, *formatArgs)
+    }
 
     override fun onCleared() {
         loopJob?.cancel()
+        UnfollowQueueController.clear()
+        if (queueServiceStarted) {
+            queueServiceStarted = false
+            UnfollowQueueService.stop(getApplication())
+        }
         webViewRef = null
         super.onCleared()
     }

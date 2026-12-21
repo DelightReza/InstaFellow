@@ -125,7 +125,7 @@
     <string name="msg_logged_out">Logged out of Instagram</string>
     <string name="msg_blocked_url">External or insecure link blocked for safety</string>
     <string name="msg_ssl_error">Secure connection failed. Page blocked.</string>
-    <string name="msg_webview_note">Runs while this screen stays open. Layout changes on Instagram may pause a step.</string>
+    <string name="msg_webview_note">Shows a live notification and supports Picture-in-Picture when you switch apps while running.</string>
 
     <!-- Standalone Web & Debug Menu -->
     <string name="cd_open_web">Open Instagram Web (hold 3s for debug logs)</string>
@@ -148,4 +148,15 @@
     <string name="action_restore_account">Restore</string>
     <string name="cd_restore_account">Restore %1$s for future compares</string>
     <string name="action_clear_saved">Clear All</string>
+
+    <!-- Foreground Notification & PiP -->
+    <string name="notif_channel_name">Unfollow Queue Progress</string>
+    <string name="notif_channel_desc">Shows live progress and Pause, Resume, and Stop controls while the unfollow queue is active.</string>
+    <string name="notif_title_running">Unfollow queue running</string>
+    <string name="notif_title_user">Processing @%1$s</string>
+    <string name="notif_title_paused">Unfollow queue paused</string>
+    <string name="notif_title_blocked">Queue paused \u2014 action needed</string>
+    <string name="notif_stats_short">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
+    <string name="cd_enter_pip">Open Picture-in-Picture mini window</string>
+    <string name="pip_stats_short">%1$d/%2$d \u2022 %3$d left</string>
 </resources>

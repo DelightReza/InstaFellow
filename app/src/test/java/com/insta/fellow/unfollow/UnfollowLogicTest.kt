@@ -140,4 +140,31 @@ class UnfollowLogicTest {
         assertEquals(1..5, UnfollowConfig.cooldownRangeSec(0))
         assertEquals(23..27, UnfollowConfig.cooldownRangeSec(99))
     }
+
+    @Test
+    fun queueController_updatesAndClearsSnapshot() {
+        UnfollowQueueController.updateSnapshot(
+            QueueNotificationSnapshot(
+                active = true,
+                isRunning = true,
+                currentUsername = "sample_user",
+                unfollowedCount = 3,
+                maxPerSession = 25,
+                remainingCount = 12,
+                cooldownSecondsLeft = 5,
+                cooldownTotalSeconds = 8,
+            ),
+        )
+        val snap = UnfollowQueueController.snapshot.value
+        assertTrue(snap.active)
+        assertTrue(snap.isRunning)
+        assertEquals("sample_user", snap.currentUsername)
+        assertEquals(3, snap.unfollowedCount)
+
+        UnfollowQueueController.clear()
+        val cleared = UnfollowQueueController.snapshot.value
+        assertFalse(cleared.active)
+        assertFalse(cleared.isRunning)
+        assertEquals(null, cleared.currentUsername)
+    }
 }

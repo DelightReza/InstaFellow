@@ -1,9 +1,12 @@
 package com.insta.fellow.ui.unfollow
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.os.Build
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
@@ -17,6 +20,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,6 +49,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -95,6 +102,7 @@ import com.insta.fellow.ui.theme.VioletLight
 import com.insta.fellow.ui.theme.VioletPrimary
 import com.insta.fellow.unfollow.InstagramAuthHelper
 import com.insta.fellow.unfollow.UnfollowConfig
+import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,6 +113,9 @@ fun UnfollowBrowserScreen(
     viewModel: UnfollowViewModel,
     queue: List<String>,
     standaloneWebMode: Boolean,
+    isInPipMode: Boolean = false,
+    canEnterPip: Boolean = false,
+    onEnterPip: () -> Unit = {},
     onRemoveAccountFromDiff: (String) -> Unit,
     onMarkDisabledAccount: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
@@ -112,6 +123,26 @@ fun UnfollowBrowserScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        // Always start/resume the queue even if notification permission is denied
+        viewModel.startOrResumeQueue()
+    }
+
+    val startOrResumeWithNotificationPermission: () -> Unit = {
+        val needsPrompt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsPrompt) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.startOrResumeQueue()
+        }
+    }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
@@ -169,41 +200,53 @@ fun UnfollowBrowserScreen(
             .fillMaxSize()
             .background(BgCanvas),
         containerColor = BgCanvas,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        contentWindowInsets = if (isInPipMode) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+        snackbarHost = {
+            if (!isInPipMode) {
+                SnackbarHost(hostState = snackbarHostState)
+            }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Chrome-style browser top toolbar (hold omnibox 3s for debug logs)
-            ChromeBrowserToolbar(
-                displayUrl = InstagramAuthHelper.formatDisplayUrl(state.currentUrl),
-                isLoggedIn = state.isLoggedIn,
-                isLoading = state.isPageLoading,
-                loadProgress = state.loadProgress,
-                canGoBack = state.canGoBack,
-                canGoForward = state.canGoForward,
-                hasQueue = state.remainingQueue.isNotEmpty() || state.isRunning,
-                showQueuePanel = showQueuePanel,
-                onToggleQueuePanel = { showQueuePanel = !showQueuePanel },
-                onClose = handleCloseRequested,
-                onBack = { viewModel.browserGoBack() },
-                onForward = { viewModel.browserGoForward() },
-                onReload = { viewModel.browserReload() },
-                onHome = { viewModel.browserGoHome() },
-                onLogoutClick = { showLogoutDialog = true },
-                onDebugHoldTriggered = { showDebugSheet = true },
-            )
+            if (!isInPipMode) {
+                // Chrome-style browser top toolbar (hold omnibox 3s for debug logs)
+                ChromeBrowserToolbar(
+                    displayUrl = InstagramAuthHelper.formatDisplayUrl(state.currentUrl),
+                    isLoggedIn = state.isLoggedIn,
+                    isLoading = state.isPageLoading,
+                    loadProgress = state.loadProgress,
+                    canGoBack = state.canGoBack,
+                    canGoForward = state.canGoForward,
+                    hasQueue = state.remainingQueue.isNotEmpty() || state.isRunning,
+                    showQueuePanel = showQueuePanel,
+                    canEnterPip = canEnterPip,
+                    onEnterPip = onEnterPip,
+                    onToggleQueuePanel = { showQueuePanel = !showQueuePanel },
+                    onClose = handleCloseRequested,
+                    onBack = { viewModel.browserGoBack() },
+                    onForward = { viewModel.browserGoForward() },
+                    onReload = { viewModel.browserReload() },
+                    onHome = { viewModel.browserGoHome() },
+                    onLogoutClick = { showLogoutDialog = true },
+                    onDebugHoldTriggered = { showDebugSheet = true },
+                )
+            }
 
-            // Embedded Chrome-configured Instagram WebView
-            AndroidView(
+            // Embedded Chrome-configured Instagram WebView (kept inside a stable Box so PiP never recreates it)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .testTag("instagram_webview"),
-                factory = { ctx ->
+                    .weight(1f),
+            ) {
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("instagram_webview"),
+                    factory = { ctx ->
                     val chromeUserAgent = InstagramAuthHelper.getDeviceChromeUserAgent(ctx)
                     DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
 
@@ -355,11 +398,27 @@ fun UnfollowBrowserScreen(
                 },
             )
 
-            // Bottom unfollow control panel (hidden in standalone Web mode unless expanded)
-            if (showQueuePanel || state.isRunning) {
+                if (isInPipMode) {
+                    CompactPipStatusPill(
+                        currentUsername = state.currentUsername,
+                        unfollowedCount = state.unfollowedCount,
+                        maxPerSession = state.maxPerSession,
+                        remainingCount = state.remainingQueue.size,
+                        cooldownSecondsLeft = state.cooldownSecondsLeft,
+                        isRunning = state.isRunning,
+                        isPaused = state.step == UnfollowStep.PAUSED || state.step == UnfollowStep.ACTION_BLOCKED,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(6.dp),
+                    )
+                }
+            }
+
+            // Bottom unfollow control panel (hidden in PiP or standalone Web mode unless expanded)
+            if (!isInPipMode && (showQueuePanel || state.isRunning)) {
                 UnfollowControlSheet(
                     state = state,
-                    onStartOrResume = { viewModel.startOrResumeQueue() },
+                    onStartOrResume = startOrResumeWithNotificationPermission,
                     onPause = { viewModel.pauseQueue() },
                     onSkip = { viewModel.skipCurrentAccount() },
                     onStop = { viewModel.stopQueue() },
@@ -371,7 +430,7 @@ fun UnfollowBrowserScreen(
         }
     }
 
-    if (state.showActivityLog) {
+    if (!isInPipMode && state.showActivityLog) {
         ActivityLogSheet(
             entries = state.activityLog,
             onClearLog = { viewModel.clearActivityLog() },
@@ -379,7 +438,7 @@ fun UnfollowBrowserScreen(
         )
     }
 
-    if (showDebugSheet) {
+    if (!isInPipMode && showDebugSheet) {
         DebugLogSheet(
             isLoggedIn = state.isLoggedIn,
             currentUrl = state.currentUrl,
@@ -388,7 +447,7 @@ fun UnfollowBrowserScreen(
         )
     }
 
-    if (showLogoutDialog) {
+    if (!isInPipMode && showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             containerColor = SurfaceCard,
@@ -423,7 +482,7 @@ fun UnfollowBrowserScreen(
         )
     }
 
-    if (showLeaveDialog) {
+    if (!isInPipMode && showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
             containerColor = SurfaceCard,
@@ -470,6 +529,8 @@ private fun ChromeBrowserToolbar(
     canGoForward: Boolean,
     hasQueue: Boolean,
     showQueuePanel: Boolean,
+    canEnterPip: Boolean,
+    onEnterPip: () -> Unit,
     onToggleQueuePanel: () -> Unit,
     onClose: () -> Unit,
     onBack: () -> Unit,
@@ -632,29 +693,44 @@ private fun ChromeBrowserToolbar(
             }
 
             if (hasQueue) {
-                TextButton(
-                    onClick = onToggleQueuePanel,
-                    modifier = Modifier.testTag("toggle_queue_panel_button"),
-                ) {
-                    Text(
-                        text = if (showQueuePanel) {
-                            stringResource(R.string.action_hide_queue)
-                        } else {
-                            stringResource(R.string.action_show_queue)
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VioletLight,
-                    )
-                    Icon(
-                        imageVector = if (showQueuePanel) {
-                            Icons.Rounded.ExpandMore
-                        } else {
-                            Icons.Rounded.ExpandLess
-                        },
-                        contentDescription = null,
-                        tint = VioletLight,
-                        modifier = Modifier.size(18.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (canEnterPip) {
+                        IconButton(
+                            onClick = onEnterPip,
+                            modifier = Modifier.testTag("enter_pip_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureInPictureAlt,
+                                contentDescription = stringResource(R.string.cd_enter_pip),
+                                tint = VioletLight,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = onToggleQueuePanel,
+                        modifier = Modifier.testTag("toggle_queue_panel_button"),
+                    ) {
+                        Text(
+                            text = if (showQueuePanel) {
+                                stringResource(R.string.action_hide_queue)
+                            } else {
+                                stringResource(R.string.action_show_queue)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VioletLight,
+                        )
+                        Icon(
+                            imageVector = if (showQueuePanel) {
+                                Icons.Rounded.ExpandMore
+                            } else {
+                                Icons.Rounded.ExpandLess
+                            },
+                            contentDescription = null,
+                            tint = VioletLight,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             } else {
                 Text(
@@ -681,6 +757,59 @@ private fun ChromeBrowserToolbar(
             )
         } else {
             HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+        }
+    }
+}
+
+@Composable
+private fun CompactPipStatusPill(
+    currentUsername: String?,
+    unfollowedCount: Int,
+    maxPerSession: Int,
+    remainingCount: Int,
+    cooldownSecondsLeft: Int,
+    isRunning: Boolean,
+    isPaused: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = SurfaceCard.copy(alpha = 0.92f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val primaryText = when {
+                cooldownSecondsLeft > 0 -> stringResource(R.string.step_waiting_cooldown, cooldownSecondsLeft)
+                isPaused -> stringResource(R.string.step_paused)
+                !currentUsername.isNullOrBlank() -> "@$currentUsername"
+                isRunning -> stringResource(R.string.notif_title_running)
+                else -> stringResource(R.string.step_idle)
+            }
+            Text(
+                text = primaryText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AppMonoFontFamily,
+                    fontSize = 10.sp,
+                ),
+                color = VioletLight,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.pip_stats_short, unfollowedCount, maxPerSession, remainingCount),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AppMonoFontFamily,
+                    fontSize = 9.sp,
+                ),
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

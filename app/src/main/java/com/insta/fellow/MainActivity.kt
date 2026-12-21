@@ -1,7 +1,12 @@
 package com.insta.fellow
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -26,6 +31,10 @@ private enum class AppDestination {
 }
 
 class MainActivity : ComponentActivity() {
+
+    private var inPipModeState = mutableStateOf(false)
+    private var shouldAutoEnterPip: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -42,6 +51,18 @@ class MainActivity : ComponentActivity() {
 
                 var destination by rememberSaveable { mutableStateOf(AppDestination.CHECKER) }
                 var standaloneWebMode by rememberSaveable { mutableStateOf(false) }
+
+                val pipSupported = canEnterPip()
+                val autoPip = destination == AppDestination.UNFOLLOW_BROWSER && unfollowState.isRunning
+
+                LaunchedEffect(autoPip) {
+                    shouldAutoEnterPip = autoPip
+                    if (pipSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        runCatching {
+                            setPictureInPictureParams(buildPipParams(autoEnterEnabled = autoPip))
+                        }
+                    }
+                }
 
                 LaunchedEffect(destination) {
                     if (destination == AppDestination.CHECKER) {
@@ -76,6 +97,9 @@ class MainActivity : ComponentActivity() {
                             viewModel = unfollowViewModel,
                             queue = checkerState.diff.orEmpty(),
                             standaloneWebMode = standaloneWebMode,
+                            isInPipMode = inPipModeState.value,
+                            canEnterPip = pipSupported,
+                            onEnterPip = { enterQueuePip() },
                             onRemoveAccountFromDiff = { username ->
                                 checkerViewModel.removeAccountByUsername(username)
                             },
@@ -89,6 +113,42 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (canEnterPip() && shouldAutoEnterPip && !inPipModeState.value) {
+            enterQueuePip()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPipModeState.value = isInPictureInPictureMode
+    }
+
+    private fun canEnterPip(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
+    private fun buildPipParams(autoEnterEnabled: Boolean): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(9, 16))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnterEnabled)
+        }
+        return builder.build()
+    }
+
+    private fun enterQueuePip() {
+        if (!canEnterPip()) return
+        runCatching {
+            enterPictureInPictureMode(buildPipParams(autoEnterEnabled = shouldAutoEnterPip))
         }
     }
 }
