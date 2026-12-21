@@ -135,6 +135,13 @@ object InstagramAuthHelper {
         return url.takeIf { isAllowedUrl(it) }
     }
 
+    fun buildFollowingUrl(username: String): String? {
+        val clean = username.trim().removePrefix("@")
+        if (!com.insta.fellow.logic.FollowsLogic.isValidUsername(clean)) return null
+        val url = "https://www.instagram.com/$clean/following/"
+        return url.takeIf { isAllowedUrl(it) }
+    }
+
     fun formatDisplayUrl(urlString: String): String {
         val uri = runCatching { URI(urlString) }.getOrNull() ?: return "instagram.com"
         val host = uri.host?.removePrefix("www.") ?: "instagram.com"

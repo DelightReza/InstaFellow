@@ -111,6 +111,22 @@ class UnfollowLogicTest {
     }
 
     @Test
+    fun buildFollowingUrl_validatesUsernameAndRejectsUnsafeInputs() {
+        assertEquals(
+            "https://www.instagram.com/john.doe_1/following/",
+            InstagramAuthHelper.buildFollowingUrl("john.doe_1"),
+        )
+        assertEquals(
+            "https://www.instagram.com/john.doe_1/following/",
+            InstagramAuthHelper.buildFollowingUrl("@john.doe_1"),
+        )
+        assertEquals(null, InstagramAuthHelper.buildFollowingUrl("../accounts/logout"))
+        assertEquals(null, InstagramAuthHelper.buildFollowingUrl("bad user"))
+        assertEquals(null, InstagramAuthHelper.buildFollowingUrl("javascript:alert(1)"))
+        assertEquals(null, InstagramAuthHelper.buildFollowingUrl(""))
+    }
+
+    @Test
     fun inspectProfileActionJs_detectsUnavailableAndFollowStates() {
         val script = InstagramDomScripts.inspectProfileActionJs()
         assertTrue(script.contains("sorry, this page isn't available"))
