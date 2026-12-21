@@ -1,0 +1,34 @@
+package com.insta.fellow.ui
+
+/**
+ * Represents the upload status and parsed usernames for either Followers or Following.
+ */
+data class UploadSlotState(
+    val usernames: List<String>? = null,
+    val displayName: String? = null,
+    val error: String? = null,
+    val isLoading: Boolean = false,
+) {
+    val isLoaded: Boolean get() = usernames != null && displayName != null
+}
+
+data class FollowerCheckerUiState(
+    val followers: UploadSlotState = UploadSlotState(),
+    val following: UploadSlotState = UploadSlotState(),
+    val diff: List<String>? = null,
+    val compareError: String? = null,
+    val copiedUsername: String? = null,
+) {
+    val canClear: Boolean
+        get() = diff != null ||
+            followers.usernames != null ||
+            following.usernames != null ||
+            followers.error != null ||
+            following.error != null ||
+            !compareError.isNullOrEmpty()
+}
+
+enum class UploadSlotType {
+    FOLLOWERS,
+    FOLLOWING,
+}

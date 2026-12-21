@@ -1,0 +1,593 @@
+package com.insta.fellow.ui.unfollow
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.insta.fellow.R
+import com.insta.fellow.ui.theme.AppMonoFontFamily
+import com.insta.fellow.ui.theme.BorderMuted
+import com.insta.fellow.ui.theme.BorderSubtle
+import com.insta.fellow.ui.theme.ErrorRed
+import com.insta.fellow.ui.theme.SurfaceCard
+import com.insta.fellow.ui.theme.SurfaceHover
+import com.insta.fellow.ui.theme.TextBody
+import com.insta.fellow.ui.theme.TextDim
+import com.insta.fellow.ui.theme.TextMuted
+import com.insta.fellow.ui.theme.TextPrimary
+import com.insta.fellow.ui.theme.TextSecondary
+import com.insta.fellow.ui.theme.VioletLight
+import com.insta.fellow.ui.theme.VioletPrimary
+import com.insta.fellow.unfollow.UnfollowStep
+import com.insta.fellow.unfollow.UnfollowUiState
+
+@Composable
+fun UnfollowControlSheet(
+    state: UnfollowUiState,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onSkip: () -> Unit,
+    onStop: () -> Unit,
+    onDone: () -> Unit,
+    onOpenLog: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = SurfaceCard,
+        tonalElevation = 4.dp,
+        border = BorderStroke(1.dp, BorderSubtle),
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AnimatedContent(
+                targetState = when {
+                    !state.isLoggedIn && !state.isRunning -> SheetMode.LOGIN
+                    state.step == UnfollowStep.ACTION_BLOCKED -> SheetMode.BLOCKED
+                    state.step == UnfollowStep.SESSION_LIMIT_REACHED -> SheetMode.LIMIT
+                    state.step == UnfollowStep.COMPLETED -> SheetMode.COMPLETED
+                    state.isRunning || state.step == UnfollowStep.PAUSED -> SheetMode.ACTIVE
+                    else -> SheetMode.READY
+                },
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "control_sheet_mode",
+            ) { mode ->
+                when (mode) {
+                    SheetMode.LOGIN -> LoginRequiredContent(
+                        onOpenLog = onOpenLog,
+                        logCount = state.activityLog.size,
+                    )
+                    SheetMode.READY -> ReadyContent(
+                        state = state,
+                        onStart = onStartOrResume,
+                        onOpenLog = onOpenLog,
+                    )
+                    SheetMode.ACTIVE -> ActiveQueueContent(
+                        state = state,
+                        onPause = onPause,
+                        onResume = onStartOrResume,
+                        onSkip = onSkip,
+                        onStop = onStop,
+                        onOpenLog = onOpenLog,
+                    )
+                    SheetMode.BLOCKED -> BlockedContent(
+                        state = state,
+                        onResume = onStartOrResume,
+                        onStop = onStop,
+                        onOpenLog = onOpenLog,
+                    )
+                    SheetMode.LIMIT -> SummaryBannerContent(
+                        title = stringResource(
+                            R.string.step_session_limit,
+                            state.unfollowedCount,
+                            state.maxPerSession,
+                        ),
+                        body = stringResource(R.string.session_limit_desc, state.maxPerSession),
+                        onDone = onDone,
+                        onOpenLog = onOpenLog,
+                        logCount = state.activityLog.size,
+                    )
+                    SheetMode.COMPLETED -> SummaryBannerContent(
+                        title = stringResource(R.string.step_completed),
+                        body = stringResource(
+                            R.string.completed_desc,
+                            state.unfollowedCount,
+                            state.skippedCount,
+                        ),
+                        onDone = onDone,
+                        onOpenLog = onOpenLog,
+                        logCount = state.activityLog.size,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class SheetMode { LOGIN, READY, ACTIVE, BLOCKED, LIMIT, COMPLETED }
+
+@Composable
+private fun LoginRequiredContent(
+    onOpenLog: () -> Unit,
+    logCount: Int,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .background(SurfaceHover, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = VioletLight,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.login_prompt_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.login_prompt_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = {},
+                enabled = false,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("start_unfollow_button"),
+            ) {
+                Text(
+                    text = stringResource(R.string.action_start_unfollow),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            if (logCount > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
+                LogChipButton(count = logCount, onClick = onOpenLog)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadyContent(
+    state: UnfollowUiState,
+    onStart: () -> Unit,
+    onOpenLog: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(
+                    R.string.queue_ready_subtitle,
+                    state.remainingQueue.size,
+                    state.maxPerSession,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary,
+            )
+            Text(
+                text = stringResource(R.string.msg_webview_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextDim,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onStart,
+                enabled = state.remainingQueue.isNotEmpty(),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VioletPrimary,
+                    contentColor = TextPrimary,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("start_unfollow_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.action_start_unfollow),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            LogChipButton(count = state.activityLog.size, onClick = onOpenLog)
+        }
+    }
+}
+
+@Composable
+private fun ActiveQueueContent(
+    state: UnfollowUiState,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onSkip: () -> Unit,
+    onStop: () -> Unit,
+    onOpenLog: () -> Unit,
+) {
+    val target = state.currentUsername ?: ""
+    val stepLabel = when (state.step) {
+        UnfollowStep.OPENING_INSTAGRAM -> stringResource(R.string.step_opening_instagram)
+        UnfollowStep.OPENING_PROFILE -> stringResource(R.string.step_opening_profile)
+        UnfollowStep.OPENING_FOLLOWING -> stringResource(R.string.step_opening_following)
+        UnfollowStep.SEARCHING_USER -> stringResource(R.string.step_searching_user, target)
+        UnfollowStep.OPENING_USER_PROFILE -> stringResource(R.string.step_opening_user_profile, target)
+        UnfollowStep.CLICKING_FOLLOWING -> stringResource(R.string.step_clicking_following)
+        UnfollowStep.CONFIRMING_UNFOLLOW -> stringResource(R.string.step_confirming_unfollow)
+        UnfollowStep.RETURNING_TO_LIST -> stringResource(R.string.step_returning_to_list)
+        UnfollowStep.WAITING_COOLDOWN -> stringResource(
+            R.string.step_waiting_cooldown,
+            state.cooldownSecondsLeft,
+        )
+        UnfollowStep.PAUSED -> state.statusDetail ?: stringResource(R.string.step_paused)
+        else -> stringResource(R.string.step_idle)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (state.isRunning && state.step != UnfollowStep.WAITING_COOLDOWN) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = VioletLight,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Pause,
+                    contentDescription = null,
+                    tint = if (state.step == UnfollowStep.WAITING_COOLDOWN) VioletLight else TextMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stepLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (target.isNotEmpty()) {
+                    Text(
+                        text = "@$target",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = AppMonoFontFamily,
+                            fontSize = 12.sp,
+                        ),
+                        color = VioletLight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            LogChipButton(count = state.activityLog.size, onClick = onOpenLog)
+        }
+
+        if (state.step == UnfollowStep.WAITING_COOLDOWN && state.cooldownTotalSeconds > 0) {
+            val progress = (state.cooldownSecondsLeft.toFloat() / state.cooldownTotalSeconds.toFloat())
+                .coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = VioletPrimary,
+                trackColor = SurfaceHover,
+            )
+        }
+
+        Text(
+            text = stringResource(
+                R.string.queue_stats_format,
+                state.unfollowedCount,
+                state.maxPerSession,
+                state.skippedCount,
+                state.remainingQueue.size,
+            ),
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
+            color = TextMuted,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.isRunning) {
+                OutlinedButton(
+                    onClick = onPause,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, BorderMuted),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextBody),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("pause_unfollow_button"),
+                ) {
+                    Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.labelLarge)
+                }
+            } else {
+                Button(
+                    onClick = onResume,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VioletPrimary,
+                        contentColor = TextPrimary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("resume_unfollow_button"),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            OutlinedButton(
+                onClick = onSkip,
+                enabled = state.currentUsername != null,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = TextMuted),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("skip_unfollow_button"),
+            ) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.action_skip), style = MaterialTheme.typography.labelLarge)
+            }
+
+            OutlinedButton(
+                onClick = onStop,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("stop_unfollow_button"),
+            ) {
+                Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlockedContent(
+    state: UnfollowUiState,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onOpenLog: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = ErrorRed,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.step_action_blocked),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ErrorRed,
+                )
+                Text(
+                    text = state.statusDetail ?: stringResource(R.string.action_blocked_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onResume,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("resume_after_block_button"),
+            ) {
+                Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.labelLarge)
+            }
+            OutlinedButton(
+                onClick = onStop,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge, color = TextBody)
+            }
+            LogChipButton(count = state.activityLog.size, onClick = onOpenLog)
+        }
+    }
+}
+
+@Composable
+private fun SummaryBannerContent(
+    title: String,
+    body: String,
+    onDone: () -> Unit,
+    onOpenLog: () -> Unit,
+    logCount: Int,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = VioletLight,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onDone,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("done_unfollow_button"),
+            ) {
+                Text(stringResource(R.string.action_done), style = MaterialTheme.typography.labelLarge)
+            }
+            LogChipButton(count = logCount, onClick = onOpenLog)
+        }
+    }
+}
+
+@Composable
+private fun LogChipButton(
+    count: Int,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag("open_activity_log_button"),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.History,
+            contentDescription = stringResource(R.string.activity_log_title),
+            tint = TextMuted,
+            modifier = Modifier.size(18.dp),
+        )
+        if (count > 0) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
+                color = VioletLight,
+            )
+        }
+    }
+}

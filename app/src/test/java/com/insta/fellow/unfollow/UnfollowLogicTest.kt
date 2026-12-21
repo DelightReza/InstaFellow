@@ -1,0 +1,75 @@
+package com.insta.fellow.unfollow
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UnfollowLogicTest {
+
+    @Test
+    fun isAllowedUrl_allowsInstagramAndMetaHttpsHosts() {
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.instagram.com/"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://instagram.com/accounts/login/"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://accountscenter.instagram.com/"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.facebook.com/login"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://static.cdninstagram.com/rsrc.php"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://auth.meta.com/"))
+    }
+
+    @Test
+    fun isAllowedUrl_blocksInsecureAndExternalUrls() {
+        assertFalse(InstagramAuthHelper.isAllowedUrl("http://www.instagram.com/"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("javascript:alert(1)"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("data:text/html,<h1>hi</h1>"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("file:///etc/passwd"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("https://evil.com/"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("https://instagram.com.evil.com/"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("https://notinstagram.com/"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl(""))
+    }
+
+    @Test
+    fun hasActiveSessionCookie_detectsValidSessionIdOnly() {
+        assertTrue(InstagramAuthHelper.hasActiveSessionCookie("csrftoken=abc; sessionid=12345%3Axyz; ds_user_id=99"))
+        assertFalse(InstagramAuthHelper.hasActiveSessionCookie("csrftoken=abc; ds_user_id=99"))
+        assertFalse(InstagramAuthHelper.hasActiveSessionCookie("sessionid="))
+        assertFalse(InstagramAuthHelper.hasActiveSessionCookie("sessionid=deleted"))
+        assertFalse(InstagramAuthHelper.hasActiveSessionCookie("sessionid=\"\""))
+        assertFalse(InstagramAuthHelper.hasActiveSessionCookie(""))
+    }
+
+    @Test
+    fun formatDisplayUrl_stripsWwwAndQuery() {
+        assertEquals("instagram.com", InstagramAuthHelper.formatDisplayUrl("https://www.instagram.com/"))
+        assertEquals(
+            "instagram.com/accounts/login",
+            InstagramAuthHelper.formatDisplayUrl("https://www.instagram.com/accounts/login/?next=%2F"),
+        )
+    }
+
+    @Test
+    fun isCheckpointOrChallengeUrl_detectsVerificationPaths() {
+        assertTrue(InstagramAuthHelper.isCheckpointOrChallengeUrl("https://www.instagram.com/challenge/1234/"))
+        assertTrue(InstagramAuthHelper.isCheckpointOrChallengeUrl("https://www.instagram.com/accounts/suspended/"))
+        assertFalse(InstagramAuthHelper.isCheckpointOrChallengeUrl("https://www.instagram.com/keshi/"))
+    }
+
+    @Test
+    fun domScripts_properlyEscapeSpecialCharacters() {
+        val tricky = "user\"';alert(1)//\\"
+        val script = InstagramDomScripts.findSearchMatchJs(tricky)
+        assertTrue(script.contains("\\\"';alert(1)//\\\\"))
+        assertFalse(script.contains("var target = user\"'"))
+    }
+
+    @Test
+    fun confirmUnfollowScript_handlesTopmostDialogAndPrivateProfiles() {
+        val script = InstagramDomScripts.clickConfirmUnfollowJs()
+        assertTrue(script.contains("div[role=\"dialog\"], div[role=\"alertdialog\"]"))
+        assertTrue(script.contains("d = dialogs.length - 1"))
+        assertTrue(script.contains("t === 'unfollow'"))
+        assertTrue(script.contains("t === 'cancel request'"))
+        assertFalse(script.contains("t === 'cancel'"))
+    }
+}

@@ -1,0 +1,128 @@
+<resources>
+    <string name="app_name">InstaFellow</string>
+    <string name="hero_title">InstaFellow</string>
+    <string name="hero_subtitle">See who doesn\'t follow you back.</string>
+
+    <string name="label_followers">Followers</string>
+    <string name="label_following">Following</string>
+    <string name="upload_hint">Tap to upload</string>
+    <string name="files_selected_count">%1$d files selected</string>
+    <string name="cd_clear_file">Clear %1$s file</string>
+    <string name="cd_upload_file">Upload %1$s export file</string>
+
+    <string name="action_compare">Compare</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_download">Download as text file</string>
+    <string name="action_unfollow_queue">Unfollow Non-Followers</string>
+    <string name="action_view_log">Activity Log (%1$d)</string>
+    <string name="cd_download">Download list as text file</string>
+    <string name="cd_copy_username">Copy %1$s</string>
+    <string name="cd_copied_username">Copied %1$s</string>
+    <string name="cd_remove_username">Remove %1$s</string>
+    <string name="cd_open_profile">Open %1$s on Instagram</string>
+
+    <string name="error_upload_both">Please upload both files.</string>
+    <string name="error_invalid_file">Invalid JSON or HTML file</string>
+    <string name="error_parse_files">There was an error parsing the files. They may be formatted incorrectly.</string>
+    <string name="error_unknown">An unknown error occurred.</string>
+    <string name="error_save_file">Could not save the text file.</string>
+    <string name="error_open_link">Could not open the link.</string>
+    <string name="msg_saved_file">Saved %1$s</string>
+    <string name="msg_copied">Copied @%1$s</string>
+    <string name="clipboard_label">Instagram username</string>
+
+    <string name="results_empty">Results will appear here</string>
+    <string name="results_none">No results</string>
+    <string name="results_count_one">1 account found</string>
+    <string name="results_count_many">%1$d accounts found</string>
+
+    <string name="how_to_use_title">How to Use</string>
+    <string name="tutorial_link_label">Data Download Tutorial \u2192</string>
+
+    <string name="about_title">About</string>
+    <string name="about_privacy">Your data never leaves your device. The follower and following files (JSON or HTML) are parsed locally \u2014 nothing is uploaded, stored, or transmitted anywhere.</string>
+    <string name="about_deactivated_note">Note: deactivated accounts will appear in the results since they no longer follow you back.</string>
+
+    <string name="footer_disclaimer">Not affiliated with Instagram or Meta. Personal project for educational and entertainment purposes.</string>
+
+    <string name="url_ig_download">https://www.instagram.com/download/request/</string>
+    <string name="url_ig_help">https://help.instagram.com/181231772500920/?cms_platform=www&amp;helpref=platform_switcher#:~:text=Download%20a%20copy%20of%20your%20information%20in%20Accounts%20Center%3A</string>
+    <string name="url_tutorial">https://youtu.be/vfQjqbCuicY</string>
+    <string name="default_export_filename">unfollows.txt</string>
+
+    <!-- Login & Unfollow Browser -->
+    <string name="login_status_signed_in">Instagram signed in</string>
+    <string name="login_status_required">Login required</string>
+    <string name="status_signed_in_short">Signed in</string>
+    <string name="status_login_short">Login</string>
+    <string name="browser_home_url">instagram.com</string>
+
+    <string name="cd_browser_back">Navigate back</string>
+    <string name="cd_browser_forward">Navigate forward</string>
+    <string name="cd_browser_reload">Reload page</string>
+    <string name="cd_browser_home">Go to Instagram home</string>
+    <string name="cd_browser_logout">Log out of Instagram</string>
+    <string name="cd_close_browser">Back to results</string>
+    <string name="cd_secure_site">Secure HTTPS connection</string>
+
+    <string name="action_start_unfollow">Start Unfollow Queue</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_done">Done</string>
+    <string name="action_logout">Log Out</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_leave">Leave</string>
+    <string name="action_clear_log">Clear Log</string>
+
+    <string name="login_prompt_title">Sign in to Instagram</string>
+    <string name="login_prompt_desc">Log in directly on Instagram above to begin. Your cookies stay saved on this device until you log out.</string>
+    <string name="queue_ready_subtitle">%1$d queued \u2022 max %2$d/session \u2022 8\u201320s human delays</string>
+    <string name="queue_stats_format">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
+
+    <string name="step_idle">Ready to start</string>
+    <string name="step_login_required">Waiting for Instagram login\u2026</string>
+    <string name="step_opening_instagram">Opening Instagram\u2026</string>
+    <string name="step_opening_profile">Opening your profile\u2026</string>
+    <string name="step_opening_following">Opening Following list\u2026</string>
+    <string name="step_searching_user">Searching for @%1$s\u2026</string>
+    <string name="step_opening_user_profile">Opening @%1$s\u2019s profile\u2026</string>
+    <string name="step_clicking_following">Tapping Following button\u2026</string>
+    <string name="step_confirming_unfollow">Confirming unfollow\u2026</string>
+    <string name="step_returning_to_list">Returning to Following list\u2026</string>
+    <string name="step_waiting_cooldown">Cooling down %1$ds before next\u2026</string>
+    <string name="step_paused">Paused</string>
+    <string name="step_action_blocked">Paused \u2014 Instagram prompt detected</string>
+    <string name="step_session_limit">Session limit reached (%1$d/%2$d)</string>
+    <string name="step_completed">Queue finished</string>
+
+    <string name="action_blocked_desc">Instagram showed a verification, login, or rate-limit message. Complete any prompt in the browser above before resuming.</string>
+    <string name="session_limit_desc">Reached the safety cap of %1$d unfollows for this session. Take a break before starting another batch.</string>
+    <string name="completed_desc">Finished processing your list. %1$d unfollowed and %2$d skipped.</string>
+
+    <string name="outcome_unfollowed">Unfollowed</string>
+    <string name="outcome_skipped_not_found">Skipped \u2014 Not found</string>
+    <string name="outcome_skipped_already">Skipped \u2014 Already unfollowed</string>
+    <string name="outcome_skipped_timeout">Skipped \u2014 Timed out</string>
+    <string name="outcome_skipped_manual">Skipped \u2014 Manual</string>
+
+    <string name="reason_not_found">Account not found, disabled, or deleted</string>
+    <string name="reason_already_unfollowed">Already not following this account</string>
+    <string name="reason_timeout">Could not locate control on page</string>
+    <string name="reason_manual">Skipped manually by user</string>
+    <string name="reason_unfollowed">Unfollowed and removed from list</string>
+
+    <string name="activity_log_title">Activity Log</string>
+    <string name="activity_log_empty">No unfollow or skip activity yet.</string>
+
+    <string name="dialog_logout_title">Log out of Instagram?</string>
+    <string name="dialog_logout_body">This will clear saved Instagram cookies and stop any active queue. Your imported list will stay intact.</string>
+    <string name="dialog_leave_title">Stop active queue?</string>
+    <string name="dialog_leave_body">Leaving now will pause the unfollow loop. Accounts already unfollowed remain removed from your list.</string>
+
+    <string name="msg_logged_out">Logged out of Instagram</string>
+    <string name="msg_blocked_url">External or insecure link blocked for safety</string>
+    <string name="msg_ssl_error">Secure connection failed. Page blocked.</string>
+    <string name="msg_webview_note">Runs while this screen stays open. Layout changes on Instagram may pause a step.</string>
+</resources>

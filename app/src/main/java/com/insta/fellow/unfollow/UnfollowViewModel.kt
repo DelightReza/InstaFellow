@@ -1,0 +1,830 @@
+package com.insta.fellow.unfollow
+
+import android.app.Application
+import android.webkit.WebView
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.insta.fellow.R
+import com.insta.fellow.data.DiffCacheRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import java.lang.ref.WeakReference
+import kotlin.coroutines.resume
+import kotlin.random.Random
+
+class UnfollowViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val cacheRepository = DiffCacheRepository(application)
+
+    private val _uiState = MutableStateFlow(
+        UnfollowUiState(
+            isLoggedIn = InstagramAuthHelper.isLoggedIn(),
+            step = if (InstagramAuthHelper.isLoggedIn()) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
+            activityLog = cacheRepository.loadActivityLog(),
+        ),
+    )
+    val uiState: StateFlow<UnfollowUiState> = _uiState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>()
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private var webViewRef: WeakReference<WebView>? = null
+    private var loopJob: Job? = null
+    private var onRemoveFromMainDiff: ((String) -> Unit)? = null
+
+    fun attachWebView(webView: WebView, onRemoveFromDiff: (String) -> Unit) {
+        webViewRef = WeakReference(webView)
+        onRemoveFromMainDiff = onRemoveFromDiff
+        refreshAuthState()
+    }
+
+    fun detachWebView() {
+        webViewRef = null
+        onRemoveFromMainDiff = null
+    }
+
+    fun syncQueue(usernames: List<String>) {
+        _uiState.update { state ->
+            if (state.isRunning) {
+                state
+            } else {
+                state.copy(
+                    remainingQueue = usernames,
+                    isLoggedIn = InstagramAuthHelper.isLoggedIn(),
+                    step = when {
+                        !InstagramAuthHelper.isLoggedIn() -> UnfollowStep.LOGIN_REQUIRED
+                        state.step == UnfollowStep.LOGIN_REQUIRED -> UnfollowStep.IDLE
+                        else -> state.step
+                    },
+                )
+            }
+        }
+    }
+
+    fun refreshAuthState() {
+        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        _uiState.update { state ->
+            val nextStep = when {
+                !loggedIn && !state.isRunning -> UnfollowStep.LOGIN_REQUIRED
+                loggedIn && state.step == UnfollowStep.LOGIN_REQUIRED -> UnfollowStep.IDLE
+                else -> state.step
+            }
+            state.copy(isLoggedIn = loggedIn, step = nextStep)
+        }
+    }
+
+    fun onPageStarted(url: String) {
+        val wv = webViewRef?.get()
+        _uiState.update {
+            it.copy(
+                currentUrl = url,
+                isPageLoading = true,
+                loadProgress = 15,
+                canGoBack = wv?.canGoBack() ?: it.canGoBack,
+                canGoForward = wv?.canGoForward() ?: it.canGoForward,
+            )
+        }
+    }
+
+    fun onProgressChanged(progress: Int) {
+        _uiState.update {
+            it.copy(
+                loadProgress = progress,
+                isPageLoading = progress in 1..99,
+            )
+        }
+    }
+
+    fun onPageTitleChanged(title: String) {
+        _uiState.update { it.copy(pageTitle = title) }
+    }
+
+    fun onPageFinished(url: String) {
+        val wv = webViewRef?.get()
+        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        _uiState.update { state ->
+            val nextStep = when {
+                !loggedIn && !state.isRunning -> UnfollowStep.LOGIN_REQUIRED
+                loggedIn && state.step == UnfollowStep.LOGIN_REQUIRED -> UnfollowStep.IDLE
+                else -> state.step
+            }
+            state.copy(
+                currentUrl = url,
+                isLoggedIn = loggedIn,
+                isPageLoading = false,
+                loadProgress = 100,
+                canGoBack = wv?.canGoBack() ?: false,
+                canGoForward = wv?.canGoForward() ?: false,
+                step = nextStep,
+            )
+        }
+
+        if (_uiState.value.isRunning && InstagramAuthHelper.isCheckpointOrChallengeUrl(url)) {
+            triggerActionBlocked(getString(R.string.action_blocked_desc))
+        }
+    }
+
+    fun emitBlockedUrlMessage() {
+        viewModelScope.launch { _messages.emit(getString(R.string.msg_blocked_url)) }
+    }
+
+    fun emitSslErrorMessage() {
+        viewModelScope.launch { _messages.emit(getString(R.string.msg_ssl_error)) }
+    }
+
+    fun toggleActivityLog(show: Boolean? = null) {
+        _uiState.update { it.copy(showActivityLog = show ?: !it.showActivityLog) }
+    }
+
+    fun clearActivityLog() {
+        cacheRepository.clearActivityLog()
+        _uiState.update { it.copy(activityLog = emptyList()) }
+    }
+
+    fun browserGoBack() {
+        val wv = webViewRef?.get() ?: return
+        if (wv.canGoBack()) wv.goBack()
+    }
+
+    fun browserGoForward() {
+        val wv = webViewRef?.get() ?: return
+        if (wv.canGoForward()) wv.goForward()
+    }
+
+    fun browserReload() {
+        webViewRef?.get()?.reload()
+    }
+
+    fun browserGoHome() {
+        webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+    }
+
+    fun logout() {
+        stopQueueInternal(resetToLogin = true)
+        val wv = webViewRef?.get()
+        InstagramAuthHelper.clearSession(wv) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    step = UnfollowStep.LOGIN_REQUIRED,
+                    currentUsername = null,
+                    cooldownSecondsLeft = 0,
+                    cooldownTotalSeconds = 0,
+                    statusDetail = null,
+                )
+            }
+            wv?.post {
+                wv.loadUrl(UnfollowConfig.INSTAGRAM_LOGIN_URL)
+            }
+            viewModelScope.launch { _messages.emit(getString(R.string.msg_logged_out)) }
+        }
+    }
+
+    fun startOrResumeQueue() {
+        val current = _uiState.value
+        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        if (!loggedIn) {
+            _uiState.update { it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED) }
+            webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_LOGIN_URL)
+            return
+        }
+        if (current.remainingQueue.isEmpty()) {
+            _uiState.update { it.copy(step = UnfollowStep.COMPLETED, currentUsername = null) }
+            return
+        }
+        if (current.isRunning) return
+
+        val resuming = current.step == UnfollowStep.PAUSED || current.step == UnfollowStep.ACTION_BLOCKED
+        if (!resuming) {
+            _uiState.update {
+                it.copy(
+                    unfollowedCount = 0,
+                    skippedCount = 0,
+                    statusDetail = null,
+                )
+            }
+        } else {
+            _uiState.update { it.copy(statusDetail = null) }
+        }
+
+        launchLoop()
+    }
+
+    fun pauseQueue() {
+        loopJob?.cancel()
+        loopJob = null
+        _uiState.update { state ->
+            if (state.isRunning) {
+                state.copy(
+                    step = UnfollowStep.PAUSED,
+                    cooldownSecondsLeft = 0,
+                    cooldownTotalSeconds = 0,
+                )
+            } else {
+                state
+            }
+        }
+    }
+
+    fun stopQueue() {
+        stopQueueInternal(resetToLogin = false)
+    }
+
+    fun skipCurrentAccount() {
+        val currentTarget = _uiState.value.currentUsername ?: return
+        val wasRunning = _uiState.value.isRunning
+        loopJob?.cancel()
+        loopJob = null
+
+        recordOutcome(
+            username = currentTarget,
+            outcome = UnfollowOutcome.SKIPPED_MANUAL,
+            reason = getString(R.string.reason_manual),
+            removeFromSavedDiff = false,
+        )
+
+        if (wasRunning && _uiState.value.remainingQueue.isNotEmpty()) {
+            launchLoop()
+        } else if (_uiState.value.remainingQueue.isEmpty()) {
+            _uiState.update { it.copy(step = UnfollowStep.COMPLETED, currentUsername = null) }
+        } else {
+            _uiState.update { it.copy(currentUsername = it.remainingQueue.firstOrNull()) }
+        }
+    }
+
+    private fun stopQueueInternal(resetToLogin: Boolean) {
+        loopJob?.cancel()
+        loopJob = null
+        _uiState.update { state ->
+            state.copy(
+                step = if (resetToLogin || !InstagramAuthHelper.isLoggedIn()) {
+                    UnfollowStep.LOGIN_REQUIRED
+                } else {
+                    UnfollowStep.IDLE
+                },
+                currentUsername = null,
+                cooldownSecondsLeft = 0,
+                cooldownTotalSeconds = 0,
+                statusDetail = null,
+            )
+        }
+    }
+
+    private fun launchLoop() {
+        loopJob?.cancel()
+        loopJob = viewModelScope.launch {
+            try {
+                runQueueLoop()
+            } catch (_: CancellationException) {
+                // Cooperative cancellation from pause / stop / skip / logout
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        step = UnfollowStep.PAUSED,
+                        statusDetail = e.message ?: getString(R.string.error_unknown),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun runQueueLoop() {
+        while (true) {
+            val state = _uiState.value
+            if (state.unfollowedCount >= state.maxPerSession) {
+                _uiState.update {
+                    it.copy(
+                        step = UnfollowStep.SESSION_LIMIT_REACHED,
+                        currentUsername = null,
+                        cooldownSecondsLeft = 0,
+                    )
+                }
+                return
+            }
+
+            val target = state.remainingQueue.firstOrNull()
+            if (target == null) {
+                _uiState.update {
+                    it.copy(
+                        step = UnfollowStep.COMPLETED,
+                        currentUsername = null,
+                        cooldownSecondsLeft = 0,
+                    )
+                }
+                return
+            }
+
+            if (!InstagramAuthHelper.isLoggedIn()) {
+                _uiState.update {
+                    it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
+                }
+                return
+            }
+
+            _uiState.update { it.copy(currentUsername = target, cooldownSecondsLeft = 0) }
+
+            val listReady = ensureFollowingListOpen()
+            if (!listReady) {
+                // ensureFollowingListOpen already transitioned state (blocked / login / paused)
+                return
+            }
+
+            // Step: Search username character by character with human jitter
+            _uiState.update { it.copy(step = UnfollowStep.SEARCHING_USER) }
+            evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+            humanDelay(UnfollowConfig.MICRO_DELAY_MIN_MS, UnfollowConfig.MICRO_DELAY_MAX_MS)
+
+            typeUsernameHumanly(target)
+            humanDelay(UnfollowConfig.SEARCH_SETTLE_MIN_MS, UnfollowConfig.SEARCH_SETTLE_MAX_MS)
+
+            val matchResult = pollSearchMatch(target)
+            if (matchResult == "BLOCKED") {
+                triggerActionBlocked(getString(R.string.action_blocked_desc))
+                return
+            }
+
+            if (matchResult == "NOT_FOUND") {
+                recordOutcome(
+                    username = target,
+                    outcome = UnfollowOutcome.SKIPPED_NOT_FOUND,
+                    reason = getString(R.string.reason_not_found),
+                    removeFromSavedDiff = true,
+                )
+                evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                continue
+            }
+
+            if (matchResult != "FOUND") {
+                recordOutcome(
+                    username = target,
+                    outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                    reason = getString(R.string.reason_timeout),
+                    removeFromSavedDiff = false,
+                )
+                evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                continue
+            }
+
+            // Small human-like scroll nudge before tapping match
+            evaluateJs(InstagramDomScripts.scrollSlightlyJs(Random.nextInt(12, 65)))
+            humanDelay(450L, 1_100L)
+
+            // Step: Open matched profile
+            _uiState.update { it.copy(step = UnfollowStep.OPENING_USER_PROFILE) }
+            val clickedMatch = evaluateJs(InstagramDomScripts.clickSearchMatchJs(target))
+            if (clickedMatch != "CLICKED") {
+                recordOutcome(
+                    username = target,
+                    outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                    reason = getString(R.string.reason_timeout),
+                    removeFromSavedDiff = false,
+                )
+                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                continue
+            }
+
+            humanDelay(1_900L, 3_400L)
+
+            val profileState = pollProfileAction()
+            when (profileState) {
+                "BLOCKED" -> {
+                    triggerActionBlocked(getString(R.string.action_blocked_desc))
+                    return
+                }
+                "UNAVAILABLE" -> {
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_NOT_FOUND,
+                        reason = getString(R.string.reason_not_found),
+                        removeFromSavedDiff = true,
+                    )
+                    returnToFollowingList()
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+                "NOT_FOLLOWING" -> {
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_ALREADY_UNFOLLOWED,
+                        reason = getString(R.string.reason_already_unfollowed),
+                        removeFromSavedDiff = true,
+                    )
+                    returnToFollowingList()
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+                "FOLLOWING", "REQUESTED" -> {
+                    // Proceed to unfollow
+                }
+                else -> {
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                        reason = getString(R.string.reason_timeout),
+                        removeFromSavedDiff = false,
+                    )
+                    returnToFollowingList()
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+            }
+
+            // Step: Tap Following / Requested button
+            _uiState.update { it.copy(step = UnfollowStep.CLICKING_FOLLOWING) }
+            humanDelay(UnfollowConfig.MICRO_DELAY_MIN_MS, UnfollowConfig.MICRO_DELAY_MAX_MS)
+            val clickedFollowing = evaluateJs(InstagramDomScripts.clickFollowingButtonJs())
+            if (clickedFollowing != "CLICKED") {
+                recordOutcome(
+                    username = target,
+                    outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                    reason = getString(R.string.reason_timeout),
+                    removeFromSavedDiff = false,
+                )
+                returnToFollowingList()
+                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                continue
+            }
+
+            // Step: Confirm Unfollow (handles both 1-step sheets and 2-step private profile popups)
+            _uiState.update { it.copy(step = UnfollowStep.CONFIRMING_UNFOLLOW) }
+            humanDelay(1_000L, 1_900L)
+            val confirmOutcome = confirmUnfollowAndVerify()
+            when (confirmOutcome) {
+                "BLOCKED" -> {
+                    triggerActionBlocked(getString(R.string.action_blocked_desc))
+                    return
+                }
+                "CONFIRMED" -> {
+                    // Verified Follow state on profile page
+                }
+                else -> {
+                    if (checkStatusForBlockOrLogin()) return
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                        reason = getString(R.string.reason_timeout),
+                        removeFromSavedDiff = false,
+                    )
+                    returnToFollowingList()
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+            }
+
+            humanDelay(800L, 1_500L)
+            if (checkStatusForBlockOrLogin()) return
+
+            // Record successful unfollow and remove from saved list
+            recordOutcome(
+                username = target,
+                outcome = UnfollowOutcome.UNFOLLOWED,
+                reason = getString(R.string.reason_unfollowed),
+                removeFromSavedDiff = true,
+            )
+
+            // Step: Return back to Following list
+            returnToFollowingList()
+
+            val updated = _uiState.value
+            if (updated.unfollowedCount >= updated.maxPerSession) {
+                _uiState.update {
+                    it.copy(
+                        step = UnfollowStep.SESSION_LIMIT_REACHED,
+                        currentUsername = null,
+                        cooldownSecondsLeft = 0,
+                    )
+                }
+                return
+            }
+
+            if (updated.remainingQueue.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        step = UnfollowStep.COMPLETED,
+                        currentUsername = null,
+                        cooldownSecondsLeft = 0,
+                    )
+                }
+                return
+            }
+
+            // Step: Randomized 8–20s human cooldown before next account
+            runCooldownCountdown()
+        }
+    }
+
+    private suspend fun ensureFollowingListOpen(): Boolean {
+        for (attempt in 0 until 4) {
+            val status = readPageStatus()
+            if (status.blocked || InstagramAuthHelper.isCheckpointOrChallengeUrl(_uiState.value.currentUrl)) {
+                triggerActionBlocked(getString(R.string.action_blocked_desc))
+                return false
+            }
+            if (status.loginWall || !InstagramAuthHelper.isLoggedIn()) {
+                _uiState.update {
+                    it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
+                }
+                return false
+            }
+
+            evaluateJs(InstagramDomScripts.dismissPopupsJs())
+
+            if (status.followingOpen) {
+                return true
+            }
+
+            if (!status.onProfile && attempt == 0) {
+                _uiState.update { it.copy(step = UnfollowStep.OPENING_INSTAGRAM) }
+                val currentUrl = _uiState.value.currentUrl
+                if (!InstagramAuthHelper.isAllowedUrl(currentUrl)) {
+                    withContext(Dispatchers.Main.immediate) {
+                        webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+                    }
+                    humanDelay(2_400L, 3_600L)
+                }
+            }
+
+            if (!status.onProfile) {
+                _uiState.update { it.copy(step = UnfollowStep.OPENING_PROFILE) }
+                val profileClick = evaluateJs(InstagramDomScripts.openProfileTabJs())
+                if (profileClick == "CLICKED") {
+                    humanDelay(2_200L, 3_500L)
+                } else {
+                    withContext(Dispatchers.Main.immediate) {
+                        webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+                    }
+                    humanDelay(2_400L, 3_500L)
+                    continue
+                }
+            }
+
+            _uiState.update { it.copy(step = UnfollowStep.OPENING_FOLLOWING) }
+            val followingClick = evaluateJs(InstagramDomScripts.openFollowingListJs())
+            if (followingClick == "CLICKED") {
+                humanDelay(2_000L, 3_200L)
+                val afterStatus = readPageStatus()
+                if (afterStatus.followingOpen) return true
+            } else {
+                humanDelay(1_400L, 2_200L)
+            }
+        }
+
+        _uiState.update {
+            it.copy(
+                step = UnfollowStep.PAUSED,
+                statusDetail = getString(R.string.reason_timeout),
+            )
+        }
+        return false
+    }
+
+    private suspend fun typeUsernameHumanly(username: String) {
+        val builder = StringBuilder()
+        for (ch in username) {
+            builder.append(ch)
+            evaluateJs(InstagramDomScripts.setSearchTextJs(builder.toString()))
+            humanDelay(UnfollowConfig.KEYSTROKE_MIN_MS, UnfollowConfig.KEYSTROKE_MAX_MS)
+        }
+    }
+
+    private suspend fun pollSearchMatch(username: String): String {
+        repeat(4) {
+            if (readPageStatus().blocked) return "BLOCKED"
+            val result = evaluateJs(InstagramDomScripts.findSearchMatchJs(username))
+            when (result) {
+                "FOUND", "NOT_FOUND" -> return result
+                "LOADING" -> humanDelay(1_000L, 1_600L)
+                else -> humanDelay(800L, 1_200L)
+            }
+        }
+        return "TIMEOUT"
+    }
+
+    private suspend fun pollProfileAction(): String {
+        repeat(6) {
+            val result = evaluateJs(InstagramDomScripts.inspectProfileActionJs())
+            when (result) {
+                "BLOCKED", "UNAVAILABLE", "FOLLOWING", "REQUESTED", "NOT_FOLLOWING" -> return result
+                else -> humanDelay(950L, 1_450L)
+            }
+        }
+        return "TIMEOUT"
+    }
+
+    /**
+     * Handles both single-step action sheets and two-step private-profile confirmation popups
+     * ("Unfollow @user? If you change your mind, you'll have to request to follow again.").
+     * Only returns CONFIRMED after the profile button flips to Follow / NOT_FOLLOWING.
+     */
+    private suspend fun confirmUnfollowAndVerify(): String {
+        var clickedCount = 0
+        repeat(6) {
+            val profileBefore = evaluateJs(InstagramDomScripts.inspectProfileActionJs())
+            if (profileBefore == "BLOCKED") return "BLOCKED"
+            if (profileBefore == "NOT_FOLLOWING" && clickedCount > 0) return "CONFIRMED"
+
+            if (clickedCount < 2) {
+                val clickResult = evaluateJs(InstagramDomScripts.clickConfirmUnfollowJs())
+                if (clickResult == "CLICKED") {
+                    clickedCount++
+                    humanDelay(1_100L, 1_900L)
+                    val afterClick = evaluateJs(InstagramDomScripts.inspectProfileActionJs())
+                    if (afterClick == "BLOCKED") return "BLOCKED"
+                    if (afterClick == "NOT_FOLLOWING") return "CONFIRMED"
+                    return@repeat
+                }
+            }
+
+            humanDelay(800L, 1_300L)
+        }
+        return if (clickedCount > 0) {
+            when (evaluateJs(InstagramDomScripts.inspectProfileActionJs())) {
+                "BLOCKED" -> "BLOCKED"
+                "NOT_FOLLOWING" -> "CONFIRMED"
+                else -> "TIMEOUT"
+            }
+        } else {
+            "TIMEOUT"
+        }
+    }
+
+    private suspend fun returnToFollowingList() {
+        _uiState.update { it.copy(step = UnfollowStep.RETURNING_TO_LIST) }
+        withContext(Dispatchers.Main.immediate) {
+            val wv = webViewRef?.get()
+            if (wv?.canGoBack() == true) {
+                wv.goBack()
+            }
+        }
+        humanDelay(1_600L, 2_700L)
+        val status = readPageStatus()
+        if (!status.followingOpen) {
+            evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+            withContext(Dispatchers.Main.immediate) {
+                val wv = webViewRef?.get()
+                if (wv?.canGoBack() == true && !status.onProfile) {
+                    wv.goBack()
+                }
+            }
+            humanDelay(1_200L, 2_000L)
+        } else {
+            evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+        }
+    }
+
+    private suspend fun runCooldownCountdown() {
+        val totalMs = Random.nextLong(
+            UnfollowConfig.COOLDOWN_MIN_MS,
+            UnfollowConfig.COOLDOWN_MAX_MS + 1L,
+        )
+        val totalSec = (totalMs / 1000L).toInt().coerceAtLeast(1)
+        _uiState.update {
+            it.copy(
+                step = UnfollowStep.WAITING_COOLDOWN,
+                cooldownTotalSeconds = totalSec,
+                cooldownSecondsLeft = totalSec,
+            )
+        }
+        for (secLeft in totalSec downTo 1) {
+            _uiState.update { it.copy(cooldownSecondsLeft = secLeft) }
+            delay(1_000L)
+        }
+        _uiState.update { it.copy(cooldownSecondsLeft = 0) }
+    }
+
+    private suspend fun checkStatusForBlockOrLogin(): Boolean {
+        val status = readPageStatus()
+        if (status.blocked || InstagramAuthHelper.isCheckpointOrChallengeUrl(_uiState.value.currentUrl)) {
+            triggerActionBlocked(getString(R.string.action_blocked_desc))
+            return true
+        }
+        if (status.loginWall || !InstagramAuthHelper.isLoggedIn()) {
+            _uiState.update {
+                it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun triggerActionBlocked(detail: String) {
+        loopJob?.cancel()
+        loopJob = null
+        _uiState.update {
+            it.copy(
+                step = UnfollowStep.ACTION_BLOCKED,
+                statusDetail = detail,
+                cooldownSecondsLeft = 0,
+            )
+        }
+    }
+
+    private fun recordOutcome(
+        username: String,
+        outcome: UnfollowOutcome,
+        reason: String,
+        removeFromSavedDiff: Boolean,
+    ) {
+        val entry = UnfollowLogEntry(
+            username = username,
+            outcome = outcome,
+            reason = reason,
+            timestampMs = System.currentTimeMillis(),
+        )
+        if (removeFromSavedDiff) {
+            onRemoveFromMainDiff?.invoke(username)
+        }
+        _uiState.update { state ->
+            val updatedLog = listOf(entry) + state.activityLog
+            cacheRepository.saveActivityLog(updatedLog)
+            val nextQueue = state.remainingQueue.filterNot { it.equals(username, ignoreCase = true) }
+            state.copy(
+                remainingQueue = nextQueue,
+                unfollowedCount = if (outcome == UnfollowOutcome.UNFOLLOWED) {
+                    state.unfollowedCount + 1
+                } else {
+                    state.unfollowedCount
+                },
+                skippedCount = if (outcome != UnfollowOutcome.UNFOLLOWED) {
+                    state.skippedCount + 1
+                } else {
+                    state.skippedCount
+                },
+                activityLog = updatedLog,
+            )
+        }
+    }
+
+    private suspend fun readPageStatus(): PageStatus {
+        val raw = evaluateJs(InstagramDomScripts.detectPageStatusJs()) ?: return PageStatus()
+        return runCatching {
+            val obj = Json.parseToJsonElement(raw) as? JsonObject ?: return PageStatus()
+            PageStatus(
+                blocked = (obj["blocked"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                loginWall = (obj["loginWall"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                unavailable = (obj["unavailable"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                followingOpen = (obj["followingOpen"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                onProfile = (obj["onProfile"] as? JsonPrimitive)?.booleanOrNull ?: false,
+            )
+        }.getOrDefault(PageStatus())
+    }
+
+    private suspend fun evaluateJs(script: String): String? = withContext(Dispatchers.Main.immediate) {
+        val wv = webViewRef?.get() ?: return@withContext null
+        suspendCancellableCoroutine { cont ->
+            wv.evaluateJavascript(script) { rawResult ->
+                if (!cont.isActive) return@evaluateJavascript
+                val decoded = decodeJsResult(rawResult)
+                cont.resume(decoded)
+            }
+        }
+    }
+
+    private fun decodeJsResult(raw: String?): String? {
+        if (raw == null || raw == "null") return null
+        return runCatching {
+            val parsed = Json.parseToJsonElement(raw)
+            (parsed as? JsonPrimitive)?.contentOrNull ?: raw
+        }.getOrDefault(raw)
+    }
+
+    private suspend fun humanDelay(minMs: Long, maxMs: Long) {
+        val delayMs = if (maxMs <= minMs) minMs else Random.nextLong(minMs, maxMs + 1L)
+        delay(delayMs)
+    }
+
+    private fun getString(resId: Int): String = getApplication<Application>().getString(resId)
+
+    override fun onCleared() {
+        loopJob?.cancel()
+        webViewRef = null
+        super.onCleared()
+    }
+
+    private data class PageStatus(
+        val blocked: Boolean = false,
+        val loginWall: Boolean = false,
+        val unavailable: Boolean = false,
+        val followingOpen: Boolean = false,
+        val onProfile: Boolean = false,
+    )
+}

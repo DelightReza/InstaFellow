@@ -1,0 +1,53 @@
+# Platform & Environment Metadata
+metadata.json
+.env
+.env.*
+.en*
+!.env.example
+
+# Keystores & Signing Secrets
+*.jks
+*.keystore
+debug.keystore
+debug.keystore.base64
+key.properties
+
+# Gradle & Build Outputs
+.gradle/
+/build/
+/app/build/
+/.build-outputs/
+/.kotlin/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Android Local Configuration
+local.properties
+
+# IDE & Editor Files
+*.iml
+/.idea/
+*.swp
+*.swo
+*~
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+
+# Logs & Temp Files
+*.log
+*.tmp
+hs_err_pid*
+replay_pid*
