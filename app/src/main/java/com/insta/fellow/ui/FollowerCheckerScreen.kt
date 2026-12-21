@@ -76,6 +76,8 @@ import com.insta.fellow.ui.components.FileUploadCard
 import com.insta.fellow.ui.components.FooterSection
 import com.insta.fellow.ui.components.HowToUseSection
 import com.insta.fellow.ui.components.OutputBox
+import com.insta.fellow.ui.components.WebIconButton
+import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.theme.BorderMuted
 import com.insta.fellow.ui.theme.BorderSubtle
 import com.insta.fellow.ui.theme.SurfaceCard
@@ -100,8 +102,11 @@ private val SUPPORTED_MIME_TYPES = arrayOf(
 fun FollowerCheckerScreen(
     viewModel: FollowerCheckerViewModel = viewModel(),
     isInstagramLoggedIn: Boolean = false,
+    currentBrowserUrl: String = "",
     activityLog: List<UnfollowLogEntry> = emptyList(),
     onOpenUnfollowBrowser: () -> Unit = {},
+    onOpenWebBrowser: () -> Unit = {},
+    onRefreshAuth: () -> Unit = {},
     onClearActivityLog: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,6 +114,7 @@ fun FollowerCheckerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showLogSheet by remember { mutableStateOf(false) }
+    var showDebugSheet by remember { mutableStateOf(false) }
 
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
     val clipboardLabel = stringResource(R.string.clipboard_label)
@@ -195,9 +201,24 @@ fun FollowerCheckerScreen(
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 40.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Top utility row with Web icon (tap = Instagram Web, hold 3s = Debug logs)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WebIconButton(
+                        isLoggedIn = isInstagramLoggedIn,
+                        onTap = onOpenWebBrowser,
+                        onLongPressDebug = { showDebugSheet = true },
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 // Title Section
                 Text(
                     text = stringResource(R.string.hero_title),
@@ -213,7 +234,44 @@ fun FollowerCheckerScreen(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Sign in / Open Instagram Web directly without needing to compare first
+                Surface(
+                    onClick = onOpenWebBrowser,
+                    shape = RoundedCornerShape(20.dp),
+                    color = SurfaceCard,
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("sign_in_without_compare_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(
+                                    color = if (isInstagramLoggedIn) VioletLight else TextDim,
+                                    shape = CircleShape,
+                                ),
+                        )
+                        Text(
+                            text = if (isInstagramLoggedIn) {
+                                stringResource(R.string.login_status_signed_in)
+                            } else {
+                                stringResource(R.string.action_sign_in_web)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isInstagramLoggedIn) VioletLight else TextBody,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
 
                 // Form Section
                 Column(
@@ -464,6 +522,15 @@ fun FollowerCheckerScreen(
             entries = activityLog,
             onClearLog = onClearActivityLog,
             onDismiss = { showLogSheet = false },
+        )
+    }
+
+    if (showDebugSheet) {
+        DebugLogSheet(
+            isLoggedIn = isInstagramLoggedIn,
+            currentUrl = currentBrowserUrl,
+            onRefreshAuth = onRefreshAuth,
+            onDismiss = { showDebugSheet = false },
         )
     }
 }

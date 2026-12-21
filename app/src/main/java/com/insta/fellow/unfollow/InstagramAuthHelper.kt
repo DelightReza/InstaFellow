@@ -1,26 +1,35 @@
 package com.insta.fellow.unfollow
 
+import android.content.Context
 import android.webkit.CookieManager
+import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
+import com.insta.fellow.debug.DebugLogger
+import com.insta.fellow.debug.DebugTag
 import java.net.URI
 
 /**
- * Passively checks Instagram login cookie state, validates allowed HTTPS navigation
- * hosts, and handles full session sign-out inside the embedded WebView.
+ * Passively checks Instagram login cookie state, builds a device-matched Chrome User-Agent,
+ * validates allowed HTTPS navigation hosts, and handles full session sign-out.
  */
 object InstagramAuthHelper {
 
-    const val CHROME_MOBILE_USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/131.0.6778.200 Mobile Safari/537.36"
+    private val COOKIE_URLS = listOf(
+        "https://www.instagram.com/",
+        "https://instagram.com/",
+        "https://i.instagram.com/",
+    )
 
     private val ALLOWED_EXACT_OR_SUFFIX_HOSTS = listOf(
         "instagram.com",
         "cdninstagram.com",
         "facebook.com",
         "fbcdn.net",
+        "fbsbx.com",
         "meta.com",
+        "threads.net",
+        "threads.com",
     )
 
     private val CHECKPOINT_PATH_FRAGMENTS = listOf(
@@ -32,16 +41,59 @@ object InstagramAuthHelper {
     )
 
     /**
+     * Derives a mobile Chrome User-Agent directly from the device's real WebView UA by
+     * stripping the `; wv` marker and `Version/X.X` token. Keeping the real Chromium
+     * version aligned with Sec-CH-UA headers prevents Instagram from rejecting login cookies.
+     */
+    fun getDeviceChromeUserAgent(context: Context): String {
+        val defaultUa = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()
+        val chromeUa = buildChromeUserAgent(defaultUa.orEmpty())
+        DebugLogger.setActiveUserAgent(chromeUa)
+        return chromeUa
+    }
+
+    internal fun buildChromeUserAgent(defaultUa: String): String {
+        if (defaultUa.isBlank()) {
+            return "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        }
+        return defaultUa
+            .replace("; wv)", ")")
+            .replace("; wv;", ";")
+            .replace(Regex("""Version/\d+(\.\d+)*\s*"""), "")
+            .replace(Regex("""\s{2,}"""), " ")
+            .trim()
+    }
+
+    /**
      * Checks whether the WebView cookie store currently contains a non-empty Instagram
-     * `sessionid` cookie without reading, storing, or transmitting its value.
+     * `sessionid` cookie across primary Instagram subdomains without exposing its value.
      */
     fun isLoggedIn(): Boolean {
         return runCatching {
-            val cookieHeader = CookieManager.getInstance()
-                .getCookie(UnfollowConfig.INSTAGRAM_HOME_URL)
-                .orEmpty()
-            hasActiveSessionCookie(cookieHeader)
+            val manager = CookieManager.getInstance()
+            COOKIE_URLS.any { url ->
+                hasActiveSessionCookie(manager.getCookie(url).orEmpty())
+            }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Returns only cookie key names (never values) for safe diagnostic inspection.
+     */
+    fun getCookieKeyNames(): List<String> {
+        return runCatching {
+            val manager = CookieManager.getInstance()
+            val keys = linkedSetOf<String>()
+            COOKIE_URLS.forEach { url ->
+                val header = manager.getCookie(url).orEmpty()
+                header.split(";").forEach { part ->
+                    val name = part.substringBefore("=", "").trim()
+                    if (name.isNotEmpty()) keys.add(name)
+                }
+            }
+            keys.toList().sorted()
+        }.getOrDefault(emptyList())
     }
 
     internal fun hasActiveSessionCookie(cookieHeader: String): Boolean {
@@ -55,11 +107,14 @@ object InstagramAuthHelper {
     }
 
     /**
-     * Restricts WebView navigation to HTTPS on approved Instagram and Meta auth domains.
-     * Blocks insecure HTTP, `javascript:`, `data:`, `file:`, and unrelated external hosts.
+     * Restricts WebView navigation to HTTPS on approved Instagram and Meta auth domains
+     * (plus `about:blank` for internal browser frames). Blocks insecure HTTP, `javascript:`,
+     * `data:`, `file:`, and unrelated external hosts.
      */
     fun isAllowedUrl(urlString: String): Boolean {
-        val uri = runCatching { URI(urlString.trim()) }.getOrNull() ?: return false
+        val trimmed = urlString.trim()
+        if (trimmed.equals("about:blank", ignoreCase = true)) return true
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme != "https") return false
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
@@ -84,6 +139,7 @@ object InstagramAuthHelper {
      * Clears Instagram cookies, WebStorage, and WebView cache/history for a clean logout.
      */
     fun clearSession(webView: WebView?, onComplete: () -> Unit = {}) {
+        DebugLogger.log(DebugTag.AUTH, "Clearing session cookies and WebView storage")
         runCatching {
             val cookieManager = CookieManager.getInstance()
             cookieManager.removeAllCookies {
@@ -94,9 +150,11 @@ object InstagramAuthHelper {
                     clearHistory()
                     clearFormData()
                 }
+                DebugLogger.log(DebugTag.AUTH, "Session cleared")
                 onComplete()
             }
-        }.onFailure {
+        }.onFailure { err ->
+            DebugLogger.log(DebugTag.ERROR, "Failed to clear session: ${err.message}")
             onComplete()
         }
     }

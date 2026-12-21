@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
                 val unfollowState by unfollowViewModel.uiState.collectAsStateWithLifecycle()
 
                 var destination by rememberSaveable { mutableStateOf(AppDestination.CHECKER) }
+                var standaloneWebMode by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(destination) {
                     if (destination == AppDestination.CHECKER) {
@@ -56,16 +57,25 @@ class MainActivity : ComponentActivity() {
                         AppDestination.CHECKER -> FollowerCheckerScreen(
                             viewModel = checkerViewModel,
                             isInstagramLoggedIn = unfollowState.isLoggedIn,
+                            currentBrowserUrl = unfollowState.currentUrl,
                             activityLog = unfollowState.activityLog,
                             onOpenUnfollowBrowser = {
+                                standaloneWebMode = false
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
+                            onOpenWebBrowser = {
+                                standaloneWebMode = true
+                                unfollowViewModel.refreshAuthState()
+                                destination = AppDestination.UNFOLLOW_BROWSER
+                            },
+                            onRefreshAuth = { unfollowViewModel.refreshAuthState() },
                             onClearActivityLog = { unfollowViewModel.clearActivityLog() },
                         )
                         AppDestination.UNFOLLOW_BROWSER -> UnfollowBrowserScreen(
                             viewModel = unfollowViewModel,
                             queue = checkerState.diff.orEmpty(),
+                            standaloneWebMode = standaloneWebMode,
                             onRemoveAccountFromDiff = { username ->
                                 checkerViewModel.removeAccountByUsername(username)
                             },

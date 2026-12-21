@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.insta.fellow.R
 import com.insta.fellow.data.DiffCacheRepository
+import com.insta.fellow.debug.DebugLogger
+import com.insta.fellow.debug.DebugTag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -80,6 +82,13 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshAuthState() {
         val loggedIn = InstagramAuthHelper.isLoggedIn()
+        val prevLoggedIn = _uiState.value.isLoggedIn
+        if (loggedIn != prevLoggedIn) {
+            DebugLogger.log(
+                DebugTag.AUTH,
+                "Auth state changed: $prevLoggedIn -> $loggedIn, keys=${InstagramAuthHelper.getCookieKeyNames()}",
+            )
+        }
         _uiState.update { state ->
             val nextStep = when {
                 !loggedIn && !state.isRunning -> UnfollowStep.LOGIN_REQUIRED
@@ -91,6 +100,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onPageStarted(url: String) {
+        DebugLogger.log(DebugTag.WEB, "onPageStarted: $url")
         val wv = webViewRef?.get()
         _uiState.update {
             it.copy(
@@ -99,6 +109,26 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 loadProgress = 15,
                 canGoBack = wv?.canGoBack() ?: it.canGoBack,
                 canGoForward = wv?.canGoForward() ?: it.canGoForward,
+            )
+        }
+    }
+
+    fun onVisitedHistoryUpdated(url: String) {
+        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        DebugLogger.log(DebugTag.WEB, "SPA history updated: $url (loggedIn=$loggedIn)")
+        val wv = webViewRef?.get()
+        _uiState.update { state ->
+            val nextStep = when {
+                !loggedIn && !state.isRunning -> UnfollowStep.LOGIN_REQUIRED
+                loggedIn && state.step == UnfollowStep.LOGIN_REQUIRED -> UnfollowStep.IDLE
+                else -> state.step
+            }
+            state.copy(
+                currentUrl = url,
+                isLoggedIn = loggedIn,
+                canGoBack = wv?.canGoBack() ?: state.canGoBack,
+                canGoForward = wv?.canGoForward() ?: state.canGoForward,
+                step = nextStep,
             )
         }
     }
@@ -119,6 +149,8 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     fun onPageFinished(url: String) {
         val wv = webViewRef?.get()
         val loggedIn = InstagramAuthHelper.isLoggedIn()
+        val keys = InstagramAuthHelper.getCookieKeyNames()
+        DebugLogger.log(DebugTag.WEB, "onPageFinished: $url (loggedIn=$loggedIn, keys=$keys)")
         _uiState.update { state ->
             val nextStep = when {
                 !loggedIn && !state.isRunning -> UnfollowStep.LOGIN_REQUIRED
@@ -141,11 +173,17 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun emitBlockedUrlMessage() {
+    fun emitBlockedUrlMessage(blockedUrl: String? = null) {
+        if (!blockedUrl.isNullOrBlank()) {
+            DebugLogger.log(DebugTag.ERROR, "Blocked navigation URL: $blockedUrl")
+        }
         viewModelScope.launch { _messages.emit(getString(R.string.msg_blocked_url)) }
     }
 
-    fun emitSslErrorMessage() {
+    fun emitSslErrorMessage(detail: String? = null) {
+        if (!detail.isNullOrBlank()) {
+            DebugLogger.log(DebugTag.ERROR, "SSL error: $detail")
+        }
         viewModelScope.launch { _messages.emit(getString(R.string.msg_ssl_error)) }
     }
 
@@ -212,6 +250,10 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         if (current.isRunning) return
 
         val resuming = current.step == UnfollowStep.PAUSED || current.step == UnfollowStep.ACTION_BLOCKED
+        DebugLogger.log(
+            DebugTag.QUEUE,
+            "${if (resuming) "Resuming" else "Starting"} unfollow queue (${current.remainingQueue.size} queued)",
+        )
         if (!resuming) {
             _uiState.update {
                 it.copy(
@@ -727,6 +769,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun triggerActionBlocked(detail: String) {
+        DebugLogger.log(DebugTag.ERROR, "Action blocked / checkpoint detected: $detail")
         loopJob?.cancel()
         loopJob = null
         _uiState.update {
@@ -744,6 +787,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         reason: String,
         removeFromSavedDiff: Boolean,
     ) {
+        DebugLogger.log(DebugTag.QUEUE, "@$username -> ${outcome.name} ($reason)")
         val entry = UnfollowLogEntry(
             username = username,
             outcome = outcome,

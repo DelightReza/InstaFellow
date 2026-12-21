@@ -72,4 +72,31 @@ class UnfollowLogicTest {
         assertTrue(script.contains("t === 'cancel request'"))
         assertFalse(script.contains("t === 'cancel'"))
     }
+
+    @Test
+    fun buildChromeUserAgent_stripsWebViewMarkerPreservingVersion() {
+        val wvUa = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.88 Mobile Safari/537.36"
+        val chromeUa = InstagramAuthHelper.buildChromeUserAgent(wvUa)
+        assertFalse(chromeUa.contains("; wv"))
+        assertFalse(chromeUa.contains("Version/4.0"))
+        assertTrue(chromeUa.contains("Chrome/128.0.6613.88"))
+    }
+
+    @Test
+    fun isAllowedUrl_allowsAuthRedirectsAndAboutBlank() {
+        assertTrue(InstagramAuthHelper.isAllowedUrl("about:blank"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.fbsbx.com/ajax/bootloader"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.threads.net/"))
+        assertFalse(InstagramAuthHelper.isAllowedUrl("http://www.fbsbx.com/"))
+    }
+
+    @Test
+    fun debugLogger_redactsSensitiveValues() {
+        val raw = "cookie: sessionid=abc123; csrftoken=xyz987; password=secretpass"
+        val clean = com.insta.fellow.debug.DebugLogger.sanitize(raw)
+        assertFalse(clean.contains("abc123"))
+        assertFalse(clean.contains("xyz987"))
+        assertFalse(clean.contains("secretpass"))
+        assertTrue(clean.contains("[REDACTED]"))
+    }
 }

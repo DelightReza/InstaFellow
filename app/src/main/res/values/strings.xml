@@ -125,4 +125,16 @@
     <string name="msg_blocked_url">External or insecure link blocked for safety</string>
     <string name="msg_ssl_error">Secure connection failed. Page blocked.</string>
     <string name="msg_webview_note">Runs while this screen stays open. Layout changes on Instagram may pause a step.</string>
+
+    <!-- Standalone Web & Debug Menu -->
+    <string name="cd_open_web">Open Instagram Web (hold 3s for debug logs)</string>
+    <string name="action_sign_in_web">Sign in on Instagram Web</string>
+    <string name="action_open_web">Open Instagram Web</string>
+    <string name="action_show_queue">Queue</string>
+    <string name="action_hide_queue">Full Web</string>
+    <string name="debug_menu_title">Debug Logs</string>
+    <string name="debug_copy_logs">Copy Logs</string>
+    <string name="debug_check_cookies">Check Cookies</string>
+    <string name="debug_logs_copied">Debug report copied to clipboard</string>
+    <string name="debug_logs_empty">No logs recorded yet.</string>
 </resources>

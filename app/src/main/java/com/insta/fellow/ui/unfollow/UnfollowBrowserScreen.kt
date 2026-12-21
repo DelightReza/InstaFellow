@@ -6,15 +6,21 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +39,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
@@ -54,10 +62,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +78,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.insta.fellow.R
+import com.insta.fellow.debug.DebugLogger
+import com.insta.fellow.debug.DebugTag
+import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.theme.AppMonoFontFamily
 import com.insta.fellow.ui.theme.BgCanvas
 import com.insta.fellow.ui.theme.BorderSubtle
@@ -81,12 +96,15 @@ import com.insta.fellow.ui.theme.VioletPrimary
 import com.insta.fellow.unfollow.InstagramAuthHelper
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun UnfollowBrowserScreen(
     viewModel: UnfollowViewModel,
     queue: List<String>,
+    standaloneWebMode: Boolean,
     onRemoveAccountFromDiff: (String) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -96,6 +114,10 @@ fun UnfollowBrowserScreen(
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
+    var showDebugSheet by remember { mutableStateOf(false) }
+    var showQueuePanel by remember(standaloneWebMode, queue.isNotEmpty()) {
+        mutableStateOf(!standaloneWebMode && queue.isNotEmpty())
+    }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
 
     LaunchedEffect(queue) {
@@ -131,6 +153,7 @@ fun UnfollowBrowserScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { CookieManager.getInstance().flush() }
             viewModel.detachWebView()
             webViewInstance?.apply {
                 stopLoading()
@@ -153,7 +176,7 @@ fun UnfollowBrowserScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Chrome-style browser top toolbar
+            // Chrome-style browser top toolbar (hold omnibox 3s for debug logs)
             ChromeBrowserToolbar(
                 displayUrl = InstagramAuthHelper.formatDisplayUrl(state.currentUrl),
                 isLoggedIn = state.isLoggedIn,
@@ -161,12 +184,16 @@ fun UnfollowBrowserScreen(
                 loadProgress = state.loadProgress,
                 canGoBack = state.canGoBack,
                 canGoForward = state.canGoForward,
+                hasQueue = state.remainingQueue.isNotEmpty() || state.isRunning,
+                showQueuePanel = showQueuePanel,
+                onToggleQueuePanel = { showQueuePanel = !showQueuePanel },
                 onClose = handleCloseRequested,
                 onBack = { viewModel.browserGoBack() },
                 onForward = { viewModel.browserGoForward() },
                 onReload = { viewModel.browserReload() },
                 onHome = { viewModel.browserGoHome() },
                 onLogoutClick = { showLogoutDialog = true },
+                onDebugHoldTriggered = { showDebugSheet = true },
             )
 
             // Embedded Chrome-configured Instagram WebView
@@ -176,6 +203,9 @@ fun UnfollowBrowserScreen(
                     .weight(1f)
                     .testTag("instagram_webview"),
                 factory = { ctx ->
+                    val chromeUserAgent = InstagramAuthHelper.getDeviceChromeUserAgent(ctx)
+                    DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
+
                     WebView(ctx).apply {
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -184,18 +214,21 @@ fun UnfollowBrowserScreen(
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
+                            @Suppress("DEPRECATION")
+                            databaseEnabled = true
                             useWideViewPort = true
                             loadWithOverviewMode = true
                             builtInZoomControls = true
                             displayZoomControls = false
                             setSupportZoom(true)
                             setSupportMultipleWindows(false)
-                            javaScriptCanOpenWindowsAutomatically = false
+                            javaScriptCanOpenWindowsAutomatically = true
+                            mediaPlaybackRequiresUserGesture = false
                             allowFileAccess = false
                             allowContentAccess = false
                             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             cacheMode = WebSettings.LOAD_DEFAULT
-                            userAgentString = InstagramAuthHelper.CHROME_MOBILE_USER_AGENT
+                            userAgentString = chromeUserAgent
                         }
 
                         val cookieManager = CookieManager.getInstance()
@@ -210,6 +243,19 @@ fun UnfollowBrowserScreen(
                             override fun onReceivedTitle(view: WebView?, title: String?) {
                                 viewModel.onPageTitleChanged(title.orEmpty())
                             }
+
+                            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                val msg = consoleMessage ?: return false
+                                if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
+                                    msg.messageLevel() == ConsoleMessage.MessageLevel.WARNING
+                                ) {
+                                    DebugLogger.log(
+                                        DebugTag.JS,
+                                        "${msg.messageLevel().name}: ${msg.message()}",
+                                    )
+                                }
+                                return true
+                            }
                         }
 
                         webViewClient = object : WebViewClient() {
@@ -221,7 +267,7 @@ fun UnfollowBrowserScreen(
                                 return if (InstagramAuthHelper.isAllowedUrl(targetUrl)) {
                                     false
                                 } else {
-                                    viewModel.emitBlockedUrlMessage()
+                                    viewModel.emitBlockedUrlMessage(targetUrl)
                                     true
                                 }
                             }
@@ -231,8 +277,20 @@ fun UnfollowBrowserScreen(
                                 url: String?,
                                 favicon: Bitmap?,
                             ) {
+                                CookieManager.getInstance().flush()
                                 if (!url.isNullOrBlank()) {
                                     viewModel.onPageStarted(url)
+                                }
+                            }
+
+                            override fun doUpdateVisitedHistory(
+                                view: WebView?,
+                                url: String?,
+                                isReload: Boolean,
+                            ) {
+                                CookieManager.getInstance().flush()
+                                if (!url.isNullOrBlank()) {
+                                    viewModel.onVisitedHistoryUpdated(url)
                                 }
                             }
 
@@ -243,6 +301,32 @@ fun UnfollowBrowserScreen(
                                 }
                             }
 
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: WebResourceError?,
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    DebugLogger.log(
+                                        DebugTag.ERROR,
+                                        "WebView main-frame error ${error?.errorCode}: ${error?.description} (${request.url})",
+                                    )
+                                }
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                errorResponse: WebResourceResponse?,
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    DebugLogger.log(
+                                        DebugTag.ERROR,
+                                        "HTTP ${errorResponse?.statusCode} on ${request.url}",
+                                    )
+                                }
+                            }
+
                             override fun onReceivedSslError(
                                 view: WebView?,
                                 handler: SslErrorHandler?,
@@ -250,33 +334,36 @@ fun UnfollowBrowserScreen(
                             ) {
                                 // Never bypass TLS certificate errors on login pages
                                 handler?.cancel()
-                                viewModel.emitSslErrorMessage()
+                                viewModel.emitSslErrorMessage("primaryError=${error?.primaryError}, url=${error?.url}")
                             }
                         }
 
                         viewModel.attachWebView(this, onRemoveAccountFromDiff)
                         webViewInstance = this
 
-                        val startUrl = if (InstagramAuthHelper.isLoggedIn()) {
-                            UnfollowConfig.INSTAGRAM_HOME_URL
-                        } else {
-                            UnfollowConfig.INSTAGRAM_LOGIN_URL
-                        }
-                        loadUrl(startUrl)
+                        // Always load Instagram home so Instagram itself manages login vs feed naturally
+                        // without triggering a stale /accounts/login redirect loop.
+                        DebugLogger.log(
+                            DebugTag.WEB,
+                            "Initial load: ${UnfollowConfig.INSTAGRAM_HOME_URL} (standalone=$standaloneWebMode)",
+                        )
+                        loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
                     }
                 },
             )
 
-            // Bottom control panel for login status, queue progress, pause/skip/stop
-            UnfollowControlSheet(
-                state = state,
-                onStartOrResume = { viewModel.startOrResumeQueue() },
-                onPause = { viewModel.pauseQueue() },
-                onSkip = { viewModel.skipCurrentAccount() },
-                onStop = { viewModel.stopQueue() },
-                onDone = onNavigateBack,
-                onOpenLog = { viewModel.toggleActivityLog(true) },
-            )
+            // Bottom unfollow control panel (hidden in standalone Web mode unless expanded)
+            if (showQueuePanel || state.isRunning) {
+                UnfollowControlSheet(
+                    state = state,
+                    onStartOrResume = { viewModel.startOrResumeQueue() },
+                    onPause = { viewModel.pauseQueue() },
+                    onSkip = { viewModel.skipCurrentAccount() },
+                    onStop = { viewModel.stopQueue() },
+                    onDone = onNavigateBack,
+                    onOpenLog = { viewModel.toggleActivityLog(true) },
+                )
+            }
         }
     }
 
@@ -285,6 +372,15 @@ fun UnfollowBrowserScreen(
             entries = state.activityLog,
             onClearLog = { viewModel.clearActivityLog() },
             onDismiss = { viewModel.toggleActivityLog(false) },
+        )
+    }
+
+    if (showDebugSheet) {
+        DebugLogSheet(
+            isLoggedIn = state.isLoggedIn,
+            currentUrl = state.currentUrl,
+            onRefreshAuth = { viewModel.refreshAuthState() },
+            onDismiss = { showDebugSheet = false },
         )
     }
 
@@ -368,19 +464,26 @@ private fun ChromeBrowserToolbar(
     loadProgress: Int,
     canGoBack: Boolean,
     canGoForward: Boolean,
+    hasQueue: Boolean,
+    showQueuePanel: Boolean,
+    onToggleQueuePanel: () -> Unit,
     onClose: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReload: () -> Unit,
     onHome: () -> Unit,
     onLogoutClick: () -> Unit,
+    onDebugHoldTriggered: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(SurfaceCard),
     ) {
-        // Row 1: Close + Chrome-style address omnibox + Login pill + Logout
+        // Row 1: Close + Chrome-style address omnibox (hold 3s for debug logs) + Logout
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -400,7 +503,20 @@ private fun ChromeBrowserToolbar(
             }
 
             Surface(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            val holdJob = scope.launch {
+                                delay(3_000L)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDebugHoldTriggered()
+                            }
+                            waitForUpOrCancellation()
+                            holdJob.cancel()
+                        }
+                    },
                 shape = RoundedCornerShape(24.dp),
                 color = SurfaceHover,
             ) {
@@ -454,7 +570,7 @@ private fun ChromeBrowserToolbar(
             }
         }
 
-        // Row 2: Compact Chrome nav strip (Back, Forward, Home, Reload + status label)
+        // Row 2: Compact Chrome nav strip (Back, Forward, Home, Reload + Queue toggle / status)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -511,16 +627,43 @@ private fun ChromeBrowserToolbar(
                 }
             }
 
-            Text(
-                text = if (isLoggedIn) {
-                    stringResource(R.string.status_signed_in_short)
-                } else {
-                    stringResource(R.string.status_login_short)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isLoggedIn) VioletLight else TextDim,
-                modifier = Modifier.padding(end = 14.dp),
-            )
+            if (hasQueue) {
+                TextButton(
+                    onClick = onToggleQueuePanel,
+                    modifier = Modifier.testTag("toggle_queue_panel_button"),
+                ) {
+                    Text(
+                        text = if (showQueuePanel) {
+                            stringResource(R.string.action_hide_queue)
+                        } else {
+                            stringResource(R.string.action_show_queue)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = VioletLight,
+                    )
+                    Icon(
+                        imageVector = if (showQueuePanel) {
+                            Icons.Rounded.ExpandMore
+                        } else {
+                            Icons.Rounded.ExpandLess
+                        },
+                        contentDescription = null,
+                        tint = VioletLight,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                Text(
+                    text = if (isLoggedIn) {
+                        stringResource(R.string.status_signed_in_short)
+                    } else {
+                        stringResource(R.string.status_login_short)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isLoggedIn) VioletLight else TextDim,
+                    modifier = Modifier.padding(end = 14.dp),
+                )
+            }
         }
 
         if (isLoading) {
