@@ -37,7 +37,12 @@ object InstagramDomScripts {
               (document.querySelector('input[name="password"]') !== null);
             var unavailable = body.indexOf("sorry, this page isn't available") !== -1 ||
               body.indexOf('sorry, this page isn\u2019t available') !== -1 ||
-              body.indexOf('the link you followed may be broken') !== -1;
+              body.indexOf('the link you followed may be broken') !== -1 ||
+              body.indexOf('page may have been removed') !== -1 ||
+              body.indexOf("profile isn't available") !== -1 ||
+              body.indexOf('profile isn\u2019t available') !== -1 ||
+              body.indexOf('user not found') !== -1 ||
+              body.indexOf('page not found') !== -1;
             var dialog = document.querySelector('div[role="dialog"]');
             var followingPath = href.indexOf('/following') !== -1;
             var searchInput = findFollowingSearch();
@@ -302,7 +307,12 @@ object InstagramDomScripts {
             }
             if (body.indexOf("sorry, this page isn't available") !== -1 ||
                 body.indexOf('sorry, this page isn\u2019t available') !== -1 ||
-                body.indexOf('the link you followed may be broken') !== -1) {
+                body.indexOf('the link you followed may be broken') !== -1 ||
+                body.indexOf('page may have been removed') !== -1 ||
+                body.indexOf("profile isn't available") !== -1 ||
+                body.indexOf('profile isn\u2019t available') !== -1 ||
+                body.indexOf('user not found') !== -1 ||
+                body.indexOf('page not found') !== -1) {
               return 'UNAVAILABLE';
             }
             var buttons = document.querySelectorAll('header button, main button, div[role="button"]');

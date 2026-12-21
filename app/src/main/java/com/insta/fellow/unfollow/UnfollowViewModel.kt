@@ -50,16 +50,23 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private var webViewRef: WeakReference<WebView>? = null
     private var loopJob: Job? = null
     private var onRemoveFromMainDiff: ((String) -> Unit)? = null
+    private var onSaveDisabledAccount: ((String) -> Unit)? = null
 
-    fun attachWebView(webView: WebView, onRemoveFromDiff: (String) -> Unit) {
+    fun attachWebView(
+        webView: WebView,
+        onRemoveFromDiff: (String) -> Unit,
+        onSaveDisabled: (String) -> Unit = {},
+    ) {
         webViewRef = WeakReference(webView)
         onRemoveFromMainDiff = onRemoveFromDiff
+        onSaveDisabledAccount = onSaveDisabled
         refreshAuthState()
     }
 
     fun detachWebView() {
         webViewRef = null
         onRemoveFromMainDiff = null
+        onSaveDisabledAccount = null
     }
 
     fun syncQueue(usernames: List<String>) {
@@ -403,48 +410,59 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             }
 
             if (matchResult == "NOT_FOUND") {
-                recordOutcome(
-                    username = target,
-                    outcome = UnfollowOutcome.SKIPPED_NOT_FOUND,
-                    reason = getString(R.string.reason_not_found),
-                    removeFromSavedDiff = true,
+                val profileUrl = InstagramAuthHelper.buildProfileUrl(target)
+                if (profileUrl == null) {
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_NOT_FOUND,
+                        reason = getString(R.string.reason_not_found),
+                        removeFromSavedDiff = true,
+                        markDisabled = false,
+                    )
+                    evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+                DebugLogger.log(
+                    DebugTag.QUEUE,
+                    "@$target not found in Following search — opening $profileUrl to verify",
                 )
-                evaluateJs(InstagramDomScripts.setSearchTextJs(""))
-                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
-                continue
-            }
-
-            if (matchResult != "FOUND") {
-                recordOutcome(
-                    username = target,
-                    outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
-                    reason = getString(R.string.reason_timeout),
-                    removeFromSavedDiff = false,
-                )
-                evaluateJs(InstagramDomScripts.setSearchTextJs(""))
-                humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
-                continue
-            }
-
-            // Small human-like scroll nudge before tapping match
-            evaluateJs(InstagramDomScripts.scrollSlightlyJs(Random.nextInt(12, 65)))
-            humanDelay(450L, 1_100L)
-
-            // Step: Open matched profile
-            _uiState.update { it.copy(step = UnfollowStep.OPENING_USER_PROFILE) }
-            val clickedMatch = evaluateJs(InstagramDomScripts.clickSearchMatchJs(target))
-            if (clickedMatch != "CLICKED") {
+                _uiState.update { it.copy(step = UnfollowStep.OPENING_USER_PROFILE) }
+                withContext(Dispatchers.Main.immediate) {
+                    webViewRef?.get()?.loadUrl(profileUrl)
+                }
+                humanDelay(2_000L, 3_600L)
+            } else if (matchResult != "FOUND") {
                 recordOutcome(
                     username = target,
                     outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
                     reason = getString(R.string.reason_timeout),
                     removeFromSavedDiff = false,
                 )
+                evaluateJs(InstagramDomScripts.setSearchTextJs(""))
                 humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                 continue
-            }
+            } else {
+                // Small human-like scroll nudge before tapping match
+                evaluateJs(InstagramDomScripts.scrollSlightlyJs(Random.nextInt(12, 65)))
+                humanDelay(450L, 1_100L)
 
-            humanDelay(1_900L, 3_400L)
+                // Step: Open matched profile
+                _uiState.update { it.copy(step = UnfollowStep.OPENING_USER_PROFILE) }
+                val clickedMatch = evaluateJs(InstagramDomScripts.clickSearchMatchJs(target))
+                if (clickedMatch != "CLICKED") {
+                    recordOutcome(
+                        username = target,
+                        outcome = UnfollowOutcome.SKIPPED_TIMEOUT,
+                        reason = getString(R.string.reason_timeout),
+                        removeFromSavedDiff = false,
+                    )
+                    humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                    continue
+                }
+
+                humanDelay(1_900L, 3_400L)
+            }
 
             val profileState = pollProfileAction()
             when (profileState) {
@@ -456,8 +474,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                     recordOutcome(
                         username = target,
                         outcome = UnfollowOutcome.SKIPPED_NOT_FOUND,
-                        reason = getString(R.string.reason_not_found),
+                        reason = getString(R.string.reason_not_found_saved),
                         removeFromSavedDiff = true,
+                        markDisabled = true,
                     )
                     returnToFollowingList()
                     humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
@@ -786,6 +805,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         outcome: UnfollowOutcome,
         reason: String,
         removeFromSavedDiff: Boolean,
+        markDisabled: Boolean = false,
     ) {
         DebugLogger.log(DebugTag.QUEUE, "@$username -> ${outcome.name} ($reason)")
         val entry = UnfollowLogEntry(
@@ -796,6 +816,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         )
         if (removeFromSavedDiff) {
             onRemoveFromMainDiff?.invoke(username)
+        }
+        if (markDisabled) {
+            onSaveDisabledAccount?.invoke(username)
         }
         _uiState.update { state ->
             val updatedLog = listOf(entry) + state.activityLog

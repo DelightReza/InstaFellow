@@ -86,10 +86,39 @@ class DiffCacheRepository(context: Context) {
         prefs.edit().remove(KEY_ACTIVITY_LOG).apply()
     }
 
+    fun loadDisabledAccounts(): List<String> {
+        val raw = prefs.getString(KEY_DISABLED_ACCOUNTS, null) ?: return emptyList()
+        return try {
+            val element = Json.parseToJsonElement(raw)
+            if (element is JsonArray && element.all { it is JsonPrimitive && it.isString }) {
+                element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    .distinctBy { it.lowercase() }
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveDisabledAccounts(usernames: List<String>) {
+        val unique = usernames
+            .map { it.trim().removePrefix("@") }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+        val array = JsonArray(unique.map { JsonPrimitive(it) })
+        prefs.edit().putString(KEY_DISABLED_ACCOUNTS, Json.encodeToString(array)).apply()
+    }
+
+    fun clearDisabledAccounts() {
+        prefs.edit().remove(KEY_DISABLED_ACCOUNTS).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "igfollowers_prefs"
         private const val KEY_CACHED_DIFF = "igfollowers_cached_diff"
         private const val KEY_ACTIVITY_LOG = "igfollowers_activity_log"
+        private const val KEY_DISABLED_ACCOUNTS = "igfollowers_disabled_accounts"
         private const val MAX_LOG_ENTRIES = 250
     }
 }

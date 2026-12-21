@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.insta.fellow.R
 import com.insta.fellow.ui.components.AboutSection
+import com.insta.fellow.ui.components.DisabledAccountsSheet
 import com.insta.fellow.ui.components.FileUploadCard
 import com.insta.fellow.ui.components.FooterSection
 import com.insta.fellow.ui.components.HowToUseSection
@@ -98,6 +102,7 @@ private val SUPPORTED_MIME_TYPES = arrayOf(
     "*/*",
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FollowerCheckerScreen(
     viewModel: FollowerCheckerViewModel = viewModel(),
@@ -114,6 +119,7 @@ fun FollowerCheckerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showLogSheet by remember { mutableStateOf(false) }
+    var showDisabledSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
 
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
@@ -390,6 +396,22 @@ fun FollowerCheckerScreen(
                             color = TextDim,
                             modifier = Modifier.testTag("results_count_text"),
                         )
+                        if (uiState.excludedFromLastCompare > 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (uiState.excludedFromLastCompare == 1) {
+                                    stringResource(R.string.excluded_from_compare_one)
+                                } else {
+                                    stringResource(
+                                        R.string.excluded_from_compare_many,
+                                        uiState.excludedFromLastCompare,
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                modifier = Modifier.testTag("excluded_count_text"),
+                            )
+                        }
                     }
 
                     if (!diff.isNullOrEmpty()) {
@@ -482,26 +504,57 @@ fun FollowerCheckerScreen(
                         }
                     }
 
-                    if (activityLog.isNotEmpty()) {
+                    if (activityLog.isNotEmpty() || uiState.disabledAccounts.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        TextButton(
-                            onClick = { showLogSheet = true },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("home_activity_log_button"),
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = TextMuted,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_view_log, activityLog.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextMuted,
-                            )
+                            if (activityLog.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { showLogSheet = true },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("home_activity_log_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.History,
+                                        contentDescription = null,
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_view_log, activityLog.size),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextMuted,
+                                    )
+                                }
+                            }
+                            if (uiState.disabledAccounts.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { showDisabledSheet = true },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("home_disabled_accounts_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonOff,
+                                        contentDescription = null,
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.action_disabled_accounts,
+                                            uiState.disabledAccounts.size,
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextMuted,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -522,6 +575,15 @@ fun FollowerCheckerScreen(
             entries = activityLog,
             onClearLog = onClearActivityLog,
             onDismiss = { showLogSheet = false },
+        )
+    }
+
+    if (showDisabledSheet) {
+        DisabledAccountsSheet(
+            usernames = uiState.disabledAccounts,
+            onRestoreAccount = { username -> viewModel.restoreDisabledAccount(username) },
+            onClearAll = { viewModel.clearDisabledAccounts() },
+            onDismiss = { showDisabledSheet = false },
         )
     }
 

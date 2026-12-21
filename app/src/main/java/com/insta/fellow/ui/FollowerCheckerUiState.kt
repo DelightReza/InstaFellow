@@ -16,6 +16,8 @@ data class FollowerCheckerUiState(
     val followers: UploadSlotState = UploadSlotState(),
     val following: UploadSlotState = UploadSlotState(),
     val diff: List<String>? = null,
+    val disabledAccounts: List<String> = emptyList(),
+    val excludedFromLastCompare: Int = 0,
     val compareError: String? = null,
     val copiedUsername: String? = null,
 ) {

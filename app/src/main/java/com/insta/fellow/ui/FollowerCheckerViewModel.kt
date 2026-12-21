@@ -36,6 +36,7 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
     private val _uiState = MutableStateFlow(
         FollowerCheckerUiState(
             diff = cacheRepository.loadDiff(),
+            disabledAccounts = cacheRepository.loadDisabledAccounts(),
         ),
     )
     val uiState: StateFlow<FollowerCheckerUiState> = _uiState.asStateFlow()
@@ -114,11 +115,15 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         }
 
         try {
-            val result = FollowsLogic.compareFollows(followers, following)
+            val rawResult = FollowsLogic.compareFollows(followers, following)
+            val excludedSet = current.disabledAccounts.toSet()
+            val result = FollowsLogic.compareFollows(followers, following, excludedSet)
+            val excludedCount = (rawResult.size - result.size).coerceAtLeast(0)
             cacheRepository.saveDiff(result)
             _uiState.update {
                 it.copy(
                     diff = result,
+                    excludedFromLastCompare = excludedCount,
                     compareError = null,
                 )
             }
@@ -126,6 +131,7 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             _uiState.update {
                 it.copy(
                     diff = emptyList(),
+                    excludedFromLastCompare = 0,
                     compareError = app.getString(R.string.error_parse_files),
                 )
             }
@@ -135,7 +141,11 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
     fun clearAll() {
         copyResetJob?.cancel()
         cacheRepository.clearDiff()
-        _uiState.value = FollowerCheckerUiState()
+        _uiState.update { state ->
+            FollowerCheckerUiState(
+                disabledAccounts = state.disabledAccounts,
+            )
+        }
     }
 
     fun removeAccount(index: Int) {
@@ -156,6 +166,33 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             cacheRepository.saveDiff(next)
             state.copy(diff = next)
         }
+    }
+
+    fun markDisabledAccount(username: String) {
+        val clean = username.trim().removePrefix("@")
+        if (clean.isEmpty()) return
+        _uiState.update { state ->
+            if (state.disabledAccounts.any { it.equals(clean, ignoreCase = true) }) {
+                return@update state
+            }
+            val next = (listOf(clean) + state.disabledAccounts).distinctBy { it.lowercase() }
+            cacheRepository.saveDisabledAccounts(next)
+            state.copy(disabledAccounts = next)
+        }
+    }
+
+    fun restoreDisabledAccount(username: String) {
+        _uiState.update { state ->
+            val next = state.disabledAccounts.filterNot { it.equals(username, ignoreCase = true) }
+            if (next.size == state.disabledAccounts.size) return@update state
+            cacheRepository.saveDisabledAccounts(next)
+            state.copy(disabledAccounts = next)
+        }
+    }
+
+    fun clearDisabledAccounts() {
+        cacheRepository.clearDisabledAccounts()
+        _uiState.update { it.copy(disabledAccounts = emptyList(), excludedFromLastCompare = 0) }
     }
 
     fun onUsernameCopied(username: String) {

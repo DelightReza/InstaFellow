@@ -79,6 +79,9 @@ class MainActivity : ComponentActivity() {
                             onRemoveAccountFromDiff = { username ->
                                 checkerViewModel.removeAccountByUsername(username)
                             },
+                            onMarkDisabledAccount = { username ->
+                                checkerViewModel.markDisabledAccount(username)
+                            },
                             onNavigateBack = {
                                 destination = AppDestination.CHECKER
                             },

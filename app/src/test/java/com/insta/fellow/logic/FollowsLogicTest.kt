@@ -159,4 +159,15 @@ class FollowsLogicTest {
         assertEquals(expectedFollowers.size, merged.size)
         assertEquals(expectedFollowers, merged.sorted())
     }
+
+    @Test
+    fun compareFollows_excludesSavedDisabledAccountsCaseInsensitively() {
+        val followers = listOf("alice")
+        val following = listOf("alice", "DeletedUser", "bob", "old.account")
+        val excluded = setOf("deleteduser", "OLD.ACCOUNT")
+        assertEquals(
+            listOf("bob"),
+            FollowsLogic.compareFollows(followers, following, excluded),
+        )
+    }
 }

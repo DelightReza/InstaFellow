@@ -145,11 +145,25 @@ object FollowsLogic {
     fun extractUsernames(html: String): List<String> = parseHtmlUsernames(html)
 
     /**
-     * Returns usernames present in [following] that are not in [followers].
+     * Validates that [username] matches Instagram's username character and length rules.
      */
-    fun compareFollows(followers: List<String>, following: List<String>): List<String> {
+    fun isValidUsername(username: String): Boolean = VALID_USERNAME_RE.matches(username)
+
+    /**
+     * Returns usernames present in [following] that are not in [followers]
+     * and not in [excludedUsernames] (matched case-insensitively).
+     */
+    fun compareFollows(
+        followers: List<String>,
+        following: List<String>,
+        excludedUsernames: Set<String> = emptySet(),
+    ): List<String> {
         val followerSet = followers.toSet()
-        return following.filter { it !in followerSet }
+        if (excludedUsernames.isEmpty()) {
+            return following.filter { it !in followerSet }
+        }
+        val excludedLower = excludedUsernames.mapTo(HashSet()) { it.lowercase() }
+        return following.filter { it !in followerSet && it.lowercase() !in excludedLower }
     }
 
     /**

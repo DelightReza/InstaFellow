@@ -106,6 +106,7 @@ fun UnfollowBrowserScreen(
     queue: List<String>,
     standaloneWebMode: Boolean,
     onRemoveAccountFromDiff: (String) -> Unit,
+    onMarkDisabledAccount: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -338,7 +339,7 @@ fun UnfollowBrowserScreen(
                             }
                         }
 
-                        viewModel.attachWebView(this, onRemoveAccountFromDiff)
+                        viewModel.attachWebView(this, onRemoveAccountFromDiff, onMarkDisabledAccount)
                         webViewInstance = this
 
                         // Always load Instagram home so Instagram itself manages login vs feed naturally

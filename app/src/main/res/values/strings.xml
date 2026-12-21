@@ -137,4 +137,14 @@
     <string name="debug_check_cookies">Check Cookies</string>
     <string name="debug_logs_copied">Debug report copied to clipboard</string>
     <string name="debug_logs_empty">No logs recorded yet.</string>
+    <string name="reason_not_found_saved">Profile unavailable — saved so future compares skip it</string>
+    <string name="action_disabled_accounts">Deleted Accounts (%1$d)</string>
+    <string name="disabled_accounts_title">Saved Deleted Accounts</string>
+    <string name="disabled_accounts_desc">Verified unavailable or deleted accounts are skipped automatically on future compares.</string>
+    <string name="disabled_accounts_empty">No saved deleted accounts yet.</string>
+    <string name="excluded_from_compare_one">1 saved deleted account skipped</string>
+    <string name="excluded_from_compare_many">%1$d saved deleted accounts skipped</string>
+    <string name="action_restore_account">Restore</string>
+    <string name="cd_restore_account">Restore %1$s for future compares</string>
+    <string name="action_clear_saved">Clear All</string>
 </resources>
