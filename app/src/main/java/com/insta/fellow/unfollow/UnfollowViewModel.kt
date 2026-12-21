@@ -53,6 +53,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private var onRemoveFromMainDiff: ((String) -> Unit)? = null
     private var onSaveDisabledAccount: ((String) -> Unit)? = null
     private var queueServiceStarted = false
+    private var ownUsername: String? = null
 
     init {
         viewModelScope.launch {
@@ -250,6 +251,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun logout() {
+        ownUsername = null
         stopQueueInternal(resetToLogin = true)
         val wv = webViewRef?.get()
         InstagramAuthHelper.clearSession(wv) {
@@ -623,6 +625,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun ensureFollowingListOpen(): Boolean {
         for (attempt in 0 until 4) {
+            captureOwnUsernameIfMissing()
             val status = readPageStatus()
             if (status.blocked || InstagramAuthHelper.isCheckpointOrChallengeUrl(_uiState.value.currentUrl)) {
                 triggerActionBlocked(getString(R.string.action_blocked_desc))
@@ -641,6 +644,13 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 return true
             }
 
+            if (status.onOtherUser) {
+                DebugLogger.log(
+                    DebugTag.QUEUE,
+                    "Detected another user's page (${_uiState.value.currentUrl}) — navigating back to own profile",
+                )
+            }
+
             if (!status.onProfile && attempt == 0) {
                 _uiState.update { it.copy(step = UnfollowStep.OPENING_INSTAGRAM) }
                 val currentUrl = _uiState.value.currentUrl
@@ -654,22 +664,37 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
             if (!status.onProfile) {
                 _uiState.update { it.copy(step = UnfollowStep.OPENING_PROFILE) }
-                val profileClick = evaluateJs(InstagramDomScripts.openProfileTabJs())
-                if (profileClick == "CLICKED") {
+                val ownUrl = ownUsername?.let { InstagramAuthHelper.buildProfileUrl(it) }
+                if (ownUrl != null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        webViewRef?.get()?.loadUrl(ownUrl)
+                    }
                     humanDelay(2_200L, 3_500L)
                 } else {
-                    withContext(Dispatchers.Main.immediate) {
-                        webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+                    val profileClick = evaluateJs(InstagramDomScripts.openProfileTabJs())
+                    if (profileClick == "CLICKED") {
+                        humanDelay(2_200L, 3_500L)
+                    } else {
+                        withContext(Dispatchers.Main.immediate) {
+                            webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+                        }
+                        humanDelay(2_400L, 3_500L)
+                        continue
                     }
-                    humanDelay(2_400L, 3_500L)
+                }
+                captureOwnUsernameIfMissing()
+                val postNavStatus = readPageStatus()
+                if (!postNavStatus.onProfile && !postNavStatus.followingOpen) {
                     continue
                 }
+                if (postNavStatus.followingOpen) return true
             }
 
             _uiState.update { it.copy(step = UnfollowStep.OPENING_FOLLOWING) }
             val followingClick = evaluateJs(InstagramDomScripts.openFollowingListJs())
             if (followingClick == "CLICKED") {
                 humanDelay(2_000L, 3_200L)
+                captureOwnUsernameIfMissing()
                 val afterStatus = readPageStatus()
                 if (afterStatus.followingOpen) return true
             } else {
@@ -766,16 +791,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         }
         humanDelay(1_600L, 2_700L)
         val status = readPageStatus()
-        if (!status.followingOpen) {
-            evaluateJs(InstagramDomScripts.setSearchTextJs(""))
-            withContext(Dispatchers.Main.immediate) {
-                val wv = webViewRef?.get()
-                if (wv?.canGoBack() == true && !status.onProfile) {
-                    wv.goBack()
-                }
-            }
-            humanDelay(1_200L, 2_000L)
-        } else {
+        if (status.followingOpen) {
             evaluateJs(InstagramDomScripts.setSearchTextJs(""))
         }
     }
@@ -870,8 +886,17 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private suspend fun captureOwnUsernameIfMissing() {
+        if (!ownUsername.isNullOrBlank()) return
+        val detected = evaluateJs(InstagramDomScripts.detectOwnUsernameJs())?.trim().orEmpty()
+        if (com.insta.fellow.logic.FollowsLogic.isValidUsername(detected)) {
+            ownUsername = detected.lowercase()
+            DebugLogger.log(DebugTag.AUTH, "Detected own profile handle: @$ownUsername")
+        }
+    }
+
     private suspend fun readPageStatus(): PageStatus {
-        val raw = evaluateJs(InstagramDomScripts.detectPageStatusJs()) ?: return PageStatus()
+        val raw = evaluateJs(InstagramDomScripts.detectPageStatusJs(ownUsername)) ?: return PageStatus()
         return runCatching {
             val obj = Json.parseToJsonElement(raw) as? JsonObject ?: return PageStatus()
             PageStatus(
@@ -880,6 +905,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 unavailable = (obj["unavailable"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 followingOpen = (obj["followingOpen"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 onProfile = (obj["onProfile"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                onOtherUser = (obj["onOtherUser"] as? JsonPrimitive)?.booleanOrNull ?: false,
             )
         }.getOrDefault(PageStatus())
     }
@@ -981,5 +1007,6 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         val unavailable: Boolean = false,
         val followingOpen: Boolean = false,
         val onProfile: Boolean = false,
+        val onOtherUser: Boolean = false,
     )
 }

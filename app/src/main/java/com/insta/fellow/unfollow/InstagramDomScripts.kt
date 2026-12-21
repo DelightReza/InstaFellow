@@ -14,13 +14,21 @@ object InstagramDomScripts {
 
     /**
      * Inspects the current page for action blocks, login walls, unavailable profiles,
-     * and whether the Following dialog/list and search input are visible.
+     * and whether YOUR OWN Following list / profile is visible.
      */
-    fun detectPageStatusJs(): String = """
+    fun detectPageStatusJs(ownUsername: String? = null): String {
+        val encodedOwn = jsString(ownUsername.orEmpty().lowercase())
+        return """
         (function() {
           try {
+            var ownUser = $encodedOwn;
             var body = (document.body && document.body.innerText ? document.body.innerText : '').toLowerCase();
             var href = (window.location.href || '').toLowerCase();
+            var path = (window.location.pathname || '').toLowerCase();
+            var parts = path.split('/').filter(function(p) { return p.length > 0; });
+            var reserved = ['explore', 'reels', 'reel', 'direct', 'stories', 'accounts', 'create', 'p', 'tv', 'legal', 'privacy'];
+            var pathUser = (parts.length > 0 && reserved.indexOf(parts[0]) === -1) ? parts[0] : '';
+            var onOtherUserPath = ownUser.length > 0 && pathUser.length > 0 && pathUser !== ownUser;
             var blockedPhrases = [
               'try again later',
               'we limit how often',
@@ -44,10 +52,27 @@ object InstagramDomScripts {
               body.indexOf('user not found') !== -1 ||
               body.indexOf('page not found') !== -1;
             var dialog = document.querySelector('div[role="dialog"]');
-            var followingPath = href.indexOf('/following') !== -1;
+            var followingPath = path.indexOf('/following') !== -1;
             var searchInput = findFollowingSearch();
-            var onProfile = document.querySelector('header a[href*="/following"], header button') !== null &&
+            var hasEditProfile = document.querySelector('a[href*="/accounts/edit"]') !== null;
+            if (!hasEditProfile) {
+              var headerBtns = document.querySelectorAll('header a, header button, main a, main button');
+              for (var h = 0; h < headerBtns.length; h++) {
+                var ht = (headerBtns[h].innerText || '').trim().toLowerCase();
+                if (ht === 'edit profile' || ht === 'view archive') {
+                  hasEditProfile = true;
+                  break;
+                }
+              }
+            }
+            var onOwnProfile = !onOtherUserPath &&
+              !followingPath &&
+              (hasEditProfile || (ownUser.length > 0 && pathUser === ownUser)) &&
               href.indexOf('/explore') === -1 && href.indexOf('/direct') === -1 && href.indexOf('/reels') === -1;
+            var ownFollowingOpen = !onOtherUserPath &&
+              (dialog !== null || followingPath) &&
+              searchInput !== null &&
+              (ownUser.length === 0 || pathUser === ownUser);
 
             function findFollowingSearch() {
               var scope = dialog || document;
@@ -64,13 +89,69 @@ object InstagramDomScripts {
               blocked: blocked,
               loginWall: loginWall,
               unavailable: unavailable,
-              followingOpen: (dialog !== null || followingPath) && searchInput !== null,
+              followingOpen: ownFollowingOpen,
               hasDialog: dialog !== null || followingPath,
               hasSearch: searchInput !== null,
-              onProfile: onProfile
+              onProfile: onOwnProfile,
+              onOtherUser: onOtherUserPath
             });
           } catch (e) {
             return JSON.stringify({ error: true });
+          }
+        })();
+        """.trimIndent()
+    }
+
+    /**
+     * Attempts to read the logged-in user's own Instagram handle from the bottom navigation
+     * Profile tab or an "Edit profile" page header. Returns lowercase username or "".
+     */
+    fun detectOwnUsernameJs(): String = """
+        (function() {
+          try {
+            var reserved = ['explore', 'reels', 'reel', 'direct', 'stories', 'accounts', 'create', 'p', 'tv', 'legal', 'privacy', ''];
+            function cleanHandle(rawHref) {
+              var clean = (rawHref || '').trim().toLowerCase()
+                .replace(/^https?:\/\/(www\.)?instagram\.com/, '')
+                .replace(/[?#].*$/, '')
+                .replace(/^\/|\/$/g, '');
+              if (clean && clean.indexOf('/') === -1 && reserved.indexOf(clean) === -1) {
+                return clean;
+              }
+              return '';
+            }
+            // Prefer the Profile link in navigation bars
+            var navLinks = document.querySelectorAll('nav a[href], a[role="link"][href]');
+            for (var i = 0; i < navLinks.length; i++) {
+              var a = navLinks[i];
+              var aria = (a.getAttribute('aria-label') || '').toLowerCase();
+              var hasProfileSvg = a.querySelector('svg[aria-label*="Profile" i], img[alt*="profile picture" i]') !== null;
+              var hasProfileText = (a.innerText || '').trim().toLowerCase() === 'profile';
+              if (aria.indexOf('profile') !== -1 || hasProfileSvg || hasProfileText) {
+                var handle = cleanHandle(a.getAttribute('href'));
+                if (handle) return handle;
+              }
+            }
+            // Fallback: avatar link in bottom bar
+            var bottomLinks = document.querySelectorAll('a[href^="/"]');
+            for (var j = bottomLinks.length - 1; j >= 0; j--) {
+              var link = bottomLinks[j];
+              var r = link.getBoundingClientRect();
+              if (r.top > window.innerHeight * 0.78 && r.width > 0 && r.height > 0 && link.querySelector('img')) {
+                var h = cleanHandle(link.getAttribute('href'));
+                if (h) return h;
+              }
+            }
+            // Fallback: if currently viewing an Edit Profile page, trust URL segment
+            if (document.querySelector('a[href*="/accounts/edit"]') !== null) {
+              var parts = (window.location.pathname || '').split('/').filter(function(p) { return p.length > 0; });
+              if (parts.length === 1 && reserved.indexOf(parts[0].toLowerCase()) === -1) {
+                return parts[0].toLowerCase();
+              }
+            }
+            return '';
+          } catch (e) {
+            return '';
           }
         })();
     """.trimIndent()

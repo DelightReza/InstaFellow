@@ -1,0 +1,308 @@
+=== InstaFellow Debug Report ===
+App: com.insta.fellow v1.0
+Logged in: true
+Cookie keys: csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd
+Current URL: https://www.instagram.com/suhal___khan___09618/following/
+User-Agent: Mozilla/5.0 (Linux; Android 13; 220333QBI Build/TKQ1.221114.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.58 Mobile Safari/537.36
+Entries: 300
+--- Logs (newest first) ---
+[16:14:19.991] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:14:19.958] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:14:19.951] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:14:19.391] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:14:19.375] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:14:18.631] [QUEUE] @vibes_with_me8375214 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:14:10.234] [WEB] onPageFinished: https://www.instagram.com/vibes_with_me8375214/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:14:09.725] [WEB] onPageFinished: https://www.instagram.com/vibes_with_me8375214/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:14:09.708] [WEB] SPA history updated: https://www.instagram.com/vibes_with_me8375214/ (loggedIn=true)
+[16:14:09.060] [WEB] SPA history updated: https://www.instagram.com/vibes_with_me8375214/ (loggedIn=true)
+[16:14:09.059] [WEB] onPageStarted: https://www.instagram.com/vibes_with_me8375214/
+[16:14:08.409] [QUEUE] @vibes_with_me8375214 not found in Following search — opening https://www.instagram.com/vibes_with_me8375214/ to verify
+[16:13:58.656] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:58.615] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:58.611] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:58.130] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:58.128] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:13:56.780] [QUEUE] @qasi_m2187 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:13:55.697] [WEB] onPageFinished: https://www.instagram.com/qasi_m2187/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:55.673] [WEB] onPageFinished: https://www.instagram.com/qasi_m2187/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:55.671] [WEB] SPA history updated: https://www.instagram.com/qasi_m2187/ (loggedIn=true)
+[16:13:55.140] [WEB] SPA history updated: https://www.instagram.com/qasi_m2187/ (loggedIn=true)
+[16:13:55.138] [WEB] onPageStarted: https://www.instagram.com/qasi_m2187/
+[16:13:54.408] [QUEUE] @qasi_m2187 not found in Following search — opening https://www.instagram.com/qasi_m2187/ to verify
+[16:13:45.607] [QUEUE] Cooldown 3s (target 5s, range 3-7s)
+[16:13:44.651] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:44.222] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:44.219] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:43.849] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:43.838] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:13:43.072] [QUEUE] @mohmad62335 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:13:34.955] [WEB] onPageFinished: https://www.instagram.com/mohmad62335/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:34.918] [WEB] onPageFinished: https://www.instagram.com/mohmad62335/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:34.913] [WEB] SPA history updated: https://www.instagram.com/mohmad62335/ (loggedIn=true)
+[16:13:34.415] [WEB] SPA history updated: https://www.instagram.com/mohmad62335/ (loggedIn=true)
+[16:13:34.402] [WEB] onPageStarted: https://www.instagram.com/mohmad62335/
+[16:13:33.551] [QUEUE] @mohmad62335 not found in Following search — opening https://www.instagram.com/mohmad62335/ to verify
+[16:13:22.073] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:22.070] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:22.021] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:21.701] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:21.686] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:13:21.138] [QUEUE] @off_komal_1 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:13:20.657] [WEB] onPageFinished: https://www.instagram.com/off_komal_1/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:20.654] [WEB] SPA history updated: https://www.instagram.com/off_komal_1/ (loggedIn=true)
+[16:13:20.592] [WEB] onPageFinished: https://www.instagram.com/off_komal_1/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:17.365] [WEB] SPA history updated: https://www.instagram.com/off_komal_1/ (loggedIn=true)
+[16:13:17.357] [WEB] onPageStarted: https://www.instagram.com/off_komal_1/
+[16:13:16.684] [QUEUE] @off_komal_1 not found in Following search — opening https://www.instagram.com/off_komal_1/ to verify
+[16:13:03.487] [QUEUE] Cooldown 6s (target 5s, range 3-7s)
+[16:13:02.056] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:02.021] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:13:02.014] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:01.366] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:13:01.354] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:13:00.812] [QUEUE] @hadlssk -> UNFOLLOWED (Unfollowed and removed from list)
+[16:12:53.397] [WEB] onPageFinished: https://www.instagram.com/hadlssk/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:53.395] [WEB] SPA history updated: https://www.instagram.com/hadlssk/ (loggedIn=true)
+[16:12:53.337] [WEB] onPageFinished: https://www.instagram.com/hadlssk/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:52.725] [WEB] SPA history updated: https://www.instagram.com/hadlssk/ (loggedIn=true)
+[16:12:52.712] [WEB] onPageStarted: https://www.instagram.com/hadlssk/
+[16:12:51.658] [QUEUE] @hadlssk not found in Following search — opening https://www.instagram.com/hadlssk/ to verify
+[16:12:38.260] [QUEUE] Cooldown 7s (target 5s, range 3-7s)
+[16:12:36.851] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:36.810] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:36.805] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:12:36.285] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:12:36.267] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:12:35.511] [QUEUE] @bhojpuri__new_year -> UNFOLLOWED (Unfollowed and removed from list)
+[16:12:28.309] [WEB] onPageFinished: https://www.instagram.com/bhojpuri__new_year/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:28.250] [WEB] onPageFinished: https://www.instagram.com/bhojpuri__new_year/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:28.247] [WEB] SPA history updated: https://www.instagram.com/bhojpuri__new_year/ (loggedIn=true)
+[16:12:27.703] [WEB] SPA history updated: https://www.instagram.com/bhojpuri__new_year/ (loggedIn=true)
+[16:12:27.690] [WEB] onPageStarted: https://www.instagram.com/bhojpuri__new_year/
+[16:12:26.856] [QUEUE] @bhojpuri__new_year not found in Following search — opening https://www.instagram.com/bhojpuri__new_year/ to verify
+[16:12:13.757] [QUEUE] Cooldown 6s (target 5s, range 3-7s)
+[16:12:13.148] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:13.143] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:12:13.082] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:12.560] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:12:12.551] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:12:12.035] [QUEUE] @wxx_________09 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:12:04.759] [WEB] onPageFinished: https://www.instagram.com/wxx_________09/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:04.757] [WEB] SPA history updated: https://www.instagram.com/wxx_________09/ (loggedIn=true)
+[16:12:04.695] [WEB] onPageFinished: https://www.instagram.com/wxx_________09/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:12:04.157] [WEB] SPA history updated: https://www.instagram.com/wxx_________09/ (loggedIn=true)
+[16:12:04.131] [WEB] onPageStarted: https://www.instagram.com/wxx_________09/
+[16:12:03.592] [QUEUE] @wxx_________09 not found in Following search — opening https://www.instagram.com/wxx_________09/ to verify
+[16:11:54.474] [QUEUE] Cooldown 4s (target 5s, range 3-7s)
+[16:11:53.606] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:53.600] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:53.546] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:52.976] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:52.961] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:11:52.239] [QUEUE] @_rawlarituals_ -> UNFOLLOWED (Unfollowed and removed from list)
+[16:11:45.124] [WEB] onPageFinished: https://www.instagram.com/_rawlarituals_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:45.122] [WEB] SPA history updated: https://www.instagram.com/_rawlarituals_/ (loggedIn=true)
+[16:11:45.067] [WEB] onPageFinished: https://www.instagram.com/_rawlarituals_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:44.396] [WEB] SPA history updated: https://www.instagram.com/_rawlarituals_/ (loggedIn=true)
+[16:11:44.394] [WEB] onPageStarted: https://www.instagram.com/_rawlarituals_/
+[16:11:43.823] [QUEUE] @_rawlarituals_ not found in Following search — opening https://www.instagram.com/_rawlarituals_/ to verify
+[16:11:31.055] [QUEUE] Cooldown 5s (target 5s, range 3-7s)
+[16:11:30.544] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:30.312] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:30.309] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:29.963] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:29.948] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:11:29.192] [QUEUE] @rajput_bhai_9259 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:11:21.587] [WEB] onPageFinished: https://www.instagram.com/rajput_bhai_9259/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:21.537] [WEB] onPageFinished: https://www.instagram.com/rajput_bhai_9259/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:21.528] [WEB] SPA history updated: https://www.instagram.com/rajput_bhai_9259/ (loggedIn=true)
+[16:11:20.698] [WEB] SPA history updated: https://www.instagram.com/rajput_bhai_9259/ (loggedIn=true)
+[16:11:20.693] [WEB] onPageStarted: https://www.instagram.com/rajput_bhai_9259/
+[16:11:20.071] [QUEUE] @rajput_bhai_9259 not found in Following search — opening https://www.instagram.com/rajput_bhai_9259/ to verify
+[16:11:07.740] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:07.685] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:07.682] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:07.046] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:11:07.043] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:11:06.305] [QUEUE] @zeeshan__op_2122 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:11:03.898] [WEB] onPageFinished: https://www.instagram.com/zeeshan__op_2122/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:03.870] [WEB] onPageFinished: https://www.instagram.com/zeeshan__op_2122/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:11:03.866] [WEB] SPA history updated: https://www.instagram.com/zeeshan__op_2122/ (loggedIn=true)
+[16:11:03.310] [WEB] SPA history updated: https://www.instagram.com/zeeshan__op_2122/ (loggedIn=true)
+[16:11:03.303] [WEB] onPageStarted: https://www.instagram.com/zeeshan__op_2122/
+[16:11:02.736] [QUEUE] @zeeshan__op_2122 not found in Following search — opening https://www.instagram.com/zeeshan__op_2122/ to verify
+[16:10:50.755] [QUEUE] Cooldown 5s (target 5s, range 3-7s)
+[16:10:49.897] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:49.889] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:49.832] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:49.142] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:49.109] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:10:48.206] [QUEUE] @sofiyaparveen12398 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:10:40.382] [WEB] onPageFinished: https://www.instagram.com/sofiyaparveen12398/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:39.767] [WEB] onPageFinished: https://www.instagram.com/sofiyaparveen12398/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:39.751] [WEB] SPA history updated: https://www.instagram.com/sofiyaparveen12398/ (loggedIn=true)
+[16:10:39.012] [WEB] SPA history updated: https://www.instagram.com/sofiyaparveen12398/ (loggedIn=true)
+[16:10:39.000] [WEB] onPageStarted: https://www.instagram.com/sofiyaparveen12398/
+[16:10:38.119] [QUEUE] @sofiyaparveen12398 not found in Following search — opening https://www.instagram.com/sofiyaparveen12398/ to verify
+[16:10:25.220] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:25.181] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:25.174] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:24.640] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:24.632] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:10:23.566] [QUEUE] @iyk.priya.yk -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:10:22.293] [WEB] onPageFinished: https://www.instagram.com/iyk.priya.yk/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:22.269] [WEB] onPageFinished: https://www.instagram.com/iyk.priya.yk/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:22.263] [WEB] SPA history updated: https://www.instagram.com/iyk.priya.yk/ (loggedIn=true)
+[16:10:19.000] [WEB] SPA history updated: https://www.instagram.com/iyk.priya.yk/ (loggedIn=true)
+[16:10:18.997] [WEB] onPageStarted: https://www.instagram.com/iyk.priya.yk/
+[16:10:18.337] [QUEUE] @iyk.priya.yk not found in Following search — opening https://www.instagram.com/iyk.priya.yk/ to verify
+[16:10:08.564] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:07.644] [QUEUE] Cooldown 4s (target 5s, range 3-7s)
+[16:10:06.986] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:10:06.982] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:06.300] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:10:06.298] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:10:05.568] [QUEUE] @islamic434433 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:09:57.444] [WEB] onPageFinished: https://www.instagram.com/islamic434433/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:57.426] [WEB] SPA history updated: https://www.instagram.com/islamic434433/ (loggedIn=true)
+[16:09:57.330] [WEB] onPageFinished: https://www.instagram.com/islamic434433/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:56.865] [WEB] SPA history updated: https://www.instagram.com/islamic434433/ (loggedIn=true)
+[16:09:56.848] [WEB] onPageStarted: https://www.instagram.com/islamic434433/
+[16:09:56.175] [QUEUE] @islamic434433 not found in Following search — opening https://www.instagram.com/islamic434433/ to verify
+[16:09:45.963] [QUEUE] Cooldown 3s (target 5s, range 3-7s)
+[16:09:43.867] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:43.827] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:43.798] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:09:42.862] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:09:42.808] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:09:41.808] [QUEUE] @satr.avelzone -> UNFOLLOWED (Unfollowed and removed from list)
+[16:09:34.144] [WEB] onPageFinished: https://www.instagram.com/satr.avelzone/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:34.068] [WEB] onPageFinished: https://www.instagram.com/satr.avelzone/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:34.050] [WEB] SPA history updated: https://www.instagram.com/satr.avelzone/ (loggedIn=true)
+[16:09:33.363] [WEB] SPA history updated: https://www.instagram.com/satr.avelzone/ (loggedIn=true)
+[16:09:33.308] [WEB] onPageStarted: https://www.instagram.com/satr.avelzone/
+[16:09:32.436] [QUEUE] @satr.avelzone not found in Following search — opening https://www.instagram.com/satr.avelzone/ to verify
+[16:09:17.961] [QUEUE] Cooldown 7s (target 5s, range 3-7s)
+[16:09:15.289] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:15.241] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:09:15.166] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:14.524] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:09:14.518] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:09:13.295] [QUEUE] @jdidtvjc4346271 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:09:03.971] [WEB] onPageFinished: https://www.instagram.com/jdidtvjc4346271/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:03.830] [WEB] onPageFinished: https://www.instagram.com/jdidtvjc4346271/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:09:03.816] [WEB] SPA history updated: https://www.instagram.com/jdidtvjc4346271/ (loggedIn=true)
+[16:09:03.122] [WEB] SPA history updated: https://www.instagram.com/jdidtvjc4346271/ (loggedIn=true)
+[16:09:03.106] [WEB] onPageStarted: https://www.instagram.com/jdidtvjc4346271/
+[16:09:02.122] [QUEUE] @jdidtvjc4346271 not found in Following search — opening https://www.instagram.com/jdidtvjc4346271/ to verify
+[16:08:51.731] [QUEUE] Cooldown 4s (target 5s, range 3-7s)
+[16:08:49.601] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:49.596] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:49.542] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:49.179] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:49.163] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:08:47.734] [QUEUE] @loyalsonaji -> UNFOLLOWED (Unfollowed and removed from list)
+[16:08:41.521] [WEB] onPageFinished: https://www.instagram.com/loyalsonaji/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:41.424] [WEB] onPageFinished: https://www.instagram.com/loyalsonaji/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:41.416] [WEB] SPA history updated: https://www.instagram.com/loyalsonaji/ (loggedIn=true)
+[16:08:40.899] [WEB] SPA history updated: https://www.instagram.com/loyalsonaji/ (loggedIn=true)
+[16:08:40.884] [WEB] onPageStarted: https://www.instagram.com/loyalsonaji/
+[16:08:40.062] [QUEUE] @loyalsonaji not found in Following search — opening https://www.instagram.com/loyalsonaji/ to verify
+[16:08:28.009] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:27.968] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:27.965] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:27.570] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:27.549] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:08:27.056] [QUEUE] @abeeha_imran_47 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:08:25.424] [WEB] onPageFinished: https://www.instagram.com/abeeha_imran_47/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:25.422] [WEB] SPA history updated: https://www.instagram.com/abeeha_imran_47/ (loggedIn=true)
+[16:08:25.370] [WEB] onPageFinished: https://www.instagram.com/abeeha_imran_47/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:24.854] [WEB] SPA history updated: https://www.instagram.com/abeeha_imran_47/ (loggedIn=true)
+[16:08:24.846] [WEB] onPageStarted: https://www.instagram.com/abeeha_imran_47/
+[16:08:23.929] [QUEUE] @abeeha_imran_47 not found in Following search — opening https://www.instagram.com/abeeha_imran_47/ to verify
+[16:08:13.055] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:12.634] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:12.631] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:12.341] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:08:12.332] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:08:10.789] [QUEUE] @dhamogulati -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:08:10.259] [WEB] onPageFinished: https://www.instagram.com/dhamogulati/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:10.231] [WEB] onPageFinished: https://www.instagram.com/dhamogulati/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:08:10.228] [WEB] SPA history updated: https://www.instagram.com/dhamogulati/ (loggedIn=true)
+[16:08:09.769] [WEB] SPA history updated: https://www.instagram.com/dhamogulati/ (loggedIn=true)
+[16:08:09.765] [WEB] onPageStarted: https://www.instagram.com/dhamogulati/
+[16:08:08.632] [QUEUE] @dhamogulati not found in Following search — opening https://www.instagram.com/dhamogulati/ to verify
+[16:07:58.319] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:57.899] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:57.893] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:57.373] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:57.350] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:07:56.460] [QUEUE] @itz_rdx_0018 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:07:54.582] [WEB] onPageFinished: https://www.instagram.com/itz_rdx_0018/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:54.579] [WEB] SPA history updated: https://www.instagram.com/itz_rdx_0018/ (loggedIn=true)
+[16:07:54.535] [WEB] onPageFinished: https://www.instagram.com/itz_rdx_0018/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:54.010] [WEB] SPA history updated: https://www.instagram.com/itz_rdx_0018/ (loggedIn=true)
+[16:07:54.001] [WEB] onPageStarted: https://www.instagram.com/itz_rdx_0018/
+[16:07:52.863] [QUEUE] @itz_rdx_0018 not found in Following search — opening https://www.instagram.com/itz_rdx_0018/ to verify
+[16:07:43.712] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:43.665] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:43.662] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:43.336] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:43.322] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:07:41.631] [QUEUE] @movie.editz5 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:07:40.849] [WEB] onPageFinished: https://www.instagram.com/movie.editz5/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:40.823] [WEB] onPageFinished: https://www.instagram.com/movie.editz5/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:40.820] [WEB] SPA history updated: https://www.instagram.com/movie.editz5/ (loggedIn=true)
+[16:07:40.354] [WEB] SPA history updated: https://www.instagram.com/movie.editz5/ (loggedIn=true)
+[16:07:40.342] [WEB] onPageStarted: https://www.instagram.com/movie.editz5/
+[16:07:39.539] [QUEUE] @movie.editz5 not found in Following search — opening https://www.instagram.com/movie.editz5/ to verify
+[16:07:30.940] [QUEUE] Cooldown 3s (target 5s, range 3-7s)
+[16:07:29.898] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:29.503] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:29.496] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:29.128] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:29.109] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:07:28.484] [QUEUE] @tanii.singhh_ -> UNFOLLOWED (Unfollowed and removed from list)
+[16:07:21.916] [WEB] onPageFinished: https://www.instagram.com/tanii.singhh_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:21.874] [WEB] onPageFinished: https://www.instagram.com/tanii.singhh_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:21.864] [WEB] SPA history updated: https://www.instagram.com/tanii.singhh_/ (loggedIn=true)
+[16:07:21.445] [WEB] SPA history updated: https://www.instagram.com/tanii.singhh_/ (loggedIn=true)
+[16:07:21.429] [WEB] onPageStarted: https://www.instagram.com/tanii.singhh_/
+[16:07:20.713] [QUEUE] @tanii.singhh_ not found in Following search — opening https://www.instagram.com/tanii.singhh_/ to verify
+[16:07:10.947] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:10.440] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:10.434] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:10.163] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:07:10.147] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:07:08.913] [QUEUE] @ashik670570 -> SKIPPED_NOT_FOUND (Profile unavailable — saved so future compares skip it)
+[16:07:07.880] [WEB] onPageFinished: https://www.instagram.com/ashik670570/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:07.857] [WEB] onPageFinished: https://www.instagram.com/ashik670570/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:07:07.855] [WEB] SPA history updated: https://www.instagram.com/ashik670570/ (loggedIn=true)
+[16:07:04.734] [WEB] SPA history updated: https://www.instagram.com/ashik670570/ (loggedIn=true)
+[16:07:04.731] [WEB] onPageStarted: https://www.instagram.com/ashik670570/
+[16:07:03.976] [QUEUE] @ashik670570 not found in Following search — opening https://www.instagram.com/ashik670570/ to verify
+[16:06:51.150] [QUEUE] Cooldown 7s (target 5s, range 3-7s)
+[16:06:49.107] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:06:49.105] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:06:49.069] [WEB] onPageFinished: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:06:48.603] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:06:48.590] [WEB] onPageStarted: https://www.instagram.com/suhal___khan___09618/following/
+[16:06:47.828] [QUEUE] @c.r.x.__shuvodeep_ -> UNFOLLOWED (Unfollowed and removed from list)
+[16:06:40.707] [WEB] onPageFinished: https://www.instagram.com/c.r.x.__shuvodeep_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:06:40.705] [WEB] SPA history updated: https://www.instagram.com/c.r.x.__shuvodeep_/ (loggedIn=true)
+[16:06:40.657] [WEB] onPageFinished: https://www.instagram.com/c.r.x.__shuvodeep_/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:06:40.339] [WEB] SPA history updated: https://www.instagram.com/c.r.x.__shuvodeep_/ (loggedIn=true)
+[16:06:40.321] [WEB] onPageStarted: https://www.instagram.com/c.r.x.__shuvodeep_/
+[16:06:39.776] [QUEUE] @c.r.x.__shuvodeep_ not found in Following search — opening https://www.instagram.com/c.r.x.__shuvodeep_/ to verify
+[16:06:29.942] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/following/ (loggedIn=true)
+[16:06:23.755] [QUEUE] Cooldown 6s (target 5s, range 3-7s)
+[16:06:20.274] [QUEUE] @suhal___khan___09618 -> UNFOLLOWED (Unfollowed and removed from list)
+[16:06:11.356] [WEB] SPA history updated: https://www.instagram.com/suhal___khan___09618/ (loggedIn=true)
+[16:05:56.624] [QUEUE] Cooldown 7s (target 5s, range 3-7s)
+[16:05:55.831] [WEB] onPageFinished: https://www.instagram.com/sachu___0304/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:05:55.762] [WEB] onPageFinished: https://www.instagram.com/sachu___0304/following/ (loggedIn=true, keys=[csrftoken, datr, dpr, ds_user_id, ig_did, mid, ps_l, ps_n, rur, sessionid, wd])
+[16:05:55.759] [WEB] SPA history updated: https://www.instagram.com/sachu___0304/following/ (loggedIn=true)
+[16:05:55.405] [WEB] SPA history updated: https://www.instagram.com/sachu___0304/following/ (loggedIn=true)
+[16:05:55.382] [WEB] onPageStarted: https://www.instagram.com/sachu___0304/following/
+[16:05:54.851] [QUEUE] @aakib60595 -> UNFOLLOWED (Unfollowed and removed from list)

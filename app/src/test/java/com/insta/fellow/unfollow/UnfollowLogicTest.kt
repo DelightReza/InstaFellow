@@ -167,4 +167,15 @@ class UnfollowLogicTest {
         assertFalse(cleared.isRunning)
         assertEquals(null, cleared.currentUsername)
     }
+
+    @Test
+    fun detectPageStatusJs_scopesToOwnUsernameAndEditProfile() {
+        val script = InstagramDomScripts.detectPageStatusJs("MyHandle")
+        assertTrue(script.contains("\"myhandle\""))
+        assertTrue(script.contains("onOtherUserPath"))
+        assertTrue(script.contains("edit profile"))
+        assertTrue(script.contains("onOtherUser"))
+        val detectOwn = InstagramDomScripts.detectOwnUsernameJs()
+        assertTrue(detectOwn.contains("accounts/edit"))
+    }
 }
