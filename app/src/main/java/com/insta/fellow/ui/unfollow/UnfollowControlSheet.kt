@@ -9,9 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.History
@@ -41,11 +46,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -246,6 +264,7 @@ private fun ReadyContent(
         }
         SessionLimitSliderSection(
             maxPerSession = state.maxPerSession,
+            remainingQueueCount = state.remainingQueue.size,
             onValueChange = onMaxPerSessionChanged,
         )
         CooldownSliderSection(
@@ -387,6 +406,7 @@ private fun ActiveQueueContent(
         if (!state.isRunning) {
             SessionLimitSliderSection(
                 maxPerSession = state.maxPerSession,
+                remainingQueueCount = state.remainingQueue.size,
                 onValueChange = onMaxPerSessionChanged,
             )
             CooldownSliderSection(
@@ -646,16 +666,57 @@ private fun LogChipButton(
 @Composable
 private fun SessionLimitSliderSection(
     maxPerSession: Int,
+    remainingQueueCount: Int,
     onValueChange: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     val isUnlimited = UnfollowConfig.isUnlimitedSession(maxPerSession)
+    val maxQueueTarget = if (remainingQueueCount > 0) {
+        UnfollowConfig.normalizeSessionLimit(remainingQueueCount)
+    } else {
+        0
+    }
+    val isMaxSelected = remainingQueueCount > 0 && !isUnlimited && maxPerSession == maxQueueTarget
+
+    var inputText by remember {
+        mutableStateOf(if (isUnlimited) "" else maxPerSession.toString())
+    }
+    var isFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(maxPerSession, isFocused) {
+        if (!isFocused) {
+            val expected = if (isUnlimited) "" else maxPerSession.toString()
+            if (inputText != expected) {
+                inputText = expected
+            }
+        }
+    }
+
+    val commitTypedLimit: () -> Unit = {
+        val parsed = inputText.toIntOrNull()
+        val next = if (inputText.isBlank() || parsed == 0) {
+            UnfollowConfig.SESSION_LIMIT_UNLIMITED
+        } else if (parsed != null) {
+            UnfollowConfig.normalizeSessionLimit(parsed)
+        } else {
+            maxPerSession
+        }
+        inputText = if (UnfollowConfig.isUnlimitedSession(next)) "" else next.toString()
+        onValueChange(next)
+    }
+
     val sliderValue = if (isUnlimited) {
         UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat()
     } else {
         maxPerSession.coerceIn(UnfollowConfig.SESSION_LIMIT_MIN, UnfollowConfig.SESSION_LIMIT_MAX).toFloat()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+
+    val inputCd = stringResource(R.string.cd_session_limit_input)
+    val maxCd = stringResource(R.string.cd_session_limit_max, remainingQueueCount)
+    val unlimitedCd = stringResource(R.string.cd_session_limit_unlimited)
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -676,15 +737,189 @@ private fun SessionLimitSliderSection(
                 color = colors.onSurfaceVariant,
             )
         }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.surfaceContainerLowest,
+                border = BorderStroke(
+                    width = if (isFocused) 1.5.dp else 1.dp,
+                    color = if (isFocused) colors.secondary else colors.outlineVariant,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 48.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (inputText.isEmpty()) {
+                        Text(
+                            text = "∞",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = AppMonoFontFamily,
+                            ),
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    BasicTextField(
+                        value = inputText,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(5)
+                            inputText = digits
+                            val parsed = digits.toIntOrNull()
+                            when {
+                                digits.isEmpty() -> onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
+                                parsed == 0 -> onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
+                                parsed != null && parsed >= UnfollowConfig.SESSION_LIMIT_MIN -> {
+                                    onValueChange(UnfollowConfig.normalizeSessionLimit(parsed))
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = AppMonoFontFamily,
+                            color = colors.onSurface,
+                            textAlign = TextAlign.Center,
+                        ),
+                        cursorBrush = SolidColor(colors.secondary),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                commitTypedLimit()
+                                focusManager.clearFocus()
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focusState ->
+                                val wasFocused = isFocused
+                                isFocused = focusState.isFocused
+                                if (wasFocused && !focusState.isFocused) {
+                                    commitTypedLimit()
+                                }
+                            }
+                            .semantics { contentDescription = inputCd }
+                            .testTag("session_limit_input"),
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    if (remainingQueueCount > 0) {
+                        focusManager.clearFocus()
+                        val target = UnfollowConfig.normalizeSessionLimit(remainingQueueCount)
+                        inputText = target.toString()
+                        onValueChange(target)
+                    }
+                },
+                enabled = remainingQueueCount > 0,
+                shape = MaterialTheme.shapes.medium,
+                color = if (isMaxSelected) colors.secondaryContainer else colors.surfaceContainerLowest,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = when {
+                        remainingQueueCount <= 0 -> colors.outlineVariant.copy(alpha = 0.5f)
+                        isMaxSelected -> colors.secondary.copy(alpha = 0.6f)
+                        else -> colors.outlineVariant
+                    },
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = maxCd }
+                    .testTag("session_limit_max_button"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (remainingQueueCount > 0) {
+                            stringResource(R.string.session_limit_max_count, remainingQueueCount)
+                        } else {
+                            stringResource(R.string.session_limit_max)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = when {
+                            remainingQueueCount <= 0 -> colors.onSurfaceVariant.copy(alpha = 0.5f)
+                            isMaxSelected -> colors.onSecondaryContainer
+                            else -> colors.onSurface
+                        },
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    focusManager.clearFocus()
+                    inputText = ""
+                    onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
+                },
+                shape = MaterialTheme.shapes.medium,
+                color = if (isUnlimited) colors.secondaryContainer else colors.surfaceContainerLowest,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isUnlimited) colors.secondary.copy(alpha = 0.6f) else colors.outlineVariant,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = unlimitedCd }
+                    .testTag("session_limit_unlimited_button"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "∞",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = AppMonoFontFamily,
+                        ),
+                        color = if (isUnlimited) colors.onSecondaryContainer else colors.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
         Slider(
             value = sliderValue,
             onValueChange = {
+                focusManager.clearFocus()
                 val rounded = kotlin.math.round(it).toInt()
                 val next = if (rounded >= UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS) {
                     UnfollowConfig.SESSION_LIMIT_UNLIMITED
                 } else {
                     rounded
                 }
+                inputText = if (UnfollowConfig.isUnlimitedSession(next)) "" else next.toString()
                 onValueChange(next)
             },
             valueRange = UnfollowConfig.SESSION_LIMIT_MIN.toFloat()..UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat(),

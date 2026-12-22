@@ -192,6 +192,11 @@
 
     <!-- Session Limit Slider -->
     <string name="session_limit_slider_label">Max to unfollow: %1$s accounts/session</string>
+    <string name="session_limit_max">Max</string>
+    <string name="session_limit_max_count">Max (%1$d)</string>
+    <string name="cd_session_limit_input">Type max accounts to unfollow per session</string>
+    <string name="cd_session_limit_max">Set limit to all %1$d remaining non-followers</string>
+    <string name="cd_session_limit_unlimited">Set unlimited accounts per session</string>
 
     <!-- Full Data Backup & Restore -->
     <string name="action_backup">Backup</string>

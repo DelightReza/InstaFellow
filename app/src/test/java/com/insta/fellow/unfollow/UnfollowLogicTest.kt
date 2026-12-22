@@ -205,8 +205,25 @@ class UnfollowLogicTest {
         assertEquals(5, UnfollowConfig.normalizeSessionLimit(-3))
         assertEquals(5, UnfollowConfig.normalizeSessionLimit(1))
         assertEquals(25, UnfollowConfig.normalizeSessionLimit(25))
-        assertEquals(50, UnfollowConfig.normalizeSessionLimit(999))
+        assertEquals(999, UnfollowConfig.normalizeSessionLimit(999))
+        assertEquals(UnfollowConfig.SESSION_LIMIT_MAX_CUSTOM, UnfollowConfig.normalizeSessionLimit(50_000))
         assertEquals("∞", UnfollowConfig.formatSessionLimit(0))
         assertEquals("25", UnfollowConfig.formatSessionLimit(25))
+        assertEquals("999", UnfollowConfig.formatSessionLimit(999))
+    }
+
+    @Test
+    fun openFollowingListJs_supportsTabletDesktopLayoutsAndDialogLookup() {
+        val openScript = InstagramDomScripts.openFollowingListJs("DestinationToSun")
+        assertTrue(openScript.contains("\"destinationtosun\""))
+        assertTrue(openScript.contains("header a[href*=\"/following\"]"))
+        assertTrue(openScript.contains("div[role=\"link\"]"))
+        assertTrue(openScript.contains("closest('nav')"))
+        assertTrue(openScript.contains("raw.indexOf('followers') !== -1"))
+
+        val statusScript = InstagramDomScripts.detectPageStatusJs("DestinationToSun")
+        assertTrue(statusScript.contains("function findFollowingDialog()"))
+        assertTrue(statusScript.contains("followingDialogOpen"))
+        assertTrue(statusScript.contains("dialogs.length - 1"))
     }
 }

@@ -8,6 +8,7 @@ object UnfollowConfig {
     const val SESSION_LIMIT_UNLIMITED = 0
     const val SESSION_LIMIT_MIN = 5
     const val SESSION_LIMIT_MAX = 50
+    const val SESSION_LIMIT_MAX_CUSTOM = 10_000
     const val SESSION_LIMIT_SLIDER_UNLIMITED_POS = 51
     const val COOLDOWN_BASE_MIN_SEC = 3
     const val COOLDOWN_BASE_MAX_SEC = 25
@@ -27,7 +28,7 @@ object UnfollowConfig {
     fun normalizeSessionLimit(limit: Int): Int = when {
         limit == SESSION_LIMIT_UNLIMITED -> SESSION_LIMIT_UNLIMITED
         limit < SESSION_LIMIT_MIN -> SESSION_LIMIT_MIN
-        limit > SESSION_LIMIT_MAX -> SESSION_LIMIT_MAX
+        limit > SESSION_LIMIT_MAX_CUSTOM -> SESSION_LIMIT_MAX_CUSTOM
         else -> limit
     }
 

@@ -119,5 +119,8 @@ class AppBackupCodecTest {
             incoming = decoded,
         )
         assertEquals(UnfollowConfig.SESSION_LIMIT_UNLIMITED, merged.maxPerSession)
+
+        val custom = AppBackupCodec.decode(AppBackupCodec.encode(AppBackupData(maxPerSession = 120)))
+        assertEquals(120, custom.maxPerSession)
     }
 }

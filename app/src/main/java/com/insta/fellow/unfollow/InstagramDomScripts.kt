@@ -12,6 +12,26 @@ object InstagramDomScripts {
 
     private fun jsString(value: String): String = Json.encodeToString(value)
 
+    private const val FIND_FOLLOWING_DIALOG_JS = """
+        function findFollowingDialog() {
+          var dialogs = document.querySelectorAll('div[role="dialog"]');
+          var fallback = null;
+          for (var i = dialogs.length - 1; i >= 0; i--) {
+            var d = dialogs[i];
+            var r = d.getBoundingClientRect();
+            if (r.width < 80 || r.height < 80) continue;
+            var style = window.getComputedStyle ? window.getComputedStyle(d) : null;
+            if (style && (style.visibility === 'hidden' || style.display === 'none' || parseFloat(style.opacity || '1') === 0)) continue;
+            var hasInput = d.querySelector('input[type="text"], input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i]') !== null;
+            if (hasInput) return d;
+            var heading = (d.innerText || '').toLowerCase().slice(0, 160);
+            if (heading.indexOf('following') !== -1) fallback = d;
+            else if (!fallback) fallback = d;
+          }
+          return fallback;
+        }
+    """
+
     /**
      * Inspects the current page for action blocks, login walls, unavailable profiles,
      * and whether YOUR OWN Following list / profile is visible.
@@ -21,6 +41,7 @@ object InstagramDomScripts {
         return """
         (function() {
           try {
+            $FIND_FOLLOWING_DIALOG_JS
             var ownUser = $encodedOwn;
             var body = (document.body && document.body.innerText ? document.body.innerText : '').toLowerCase();
             var href = (window.location.href || '').toLowerCase();
@@ -51,7 +72,7 @@ object InstagramDomScripts {
               body.indexOf('profile isn\u2019t available') !== -1 ||
               body.indexOf('user not found') !== -1 ||
               body.indexOf('page not found') !== -1;
-            var dialog = document.querySelector('div[role="dialog"]');
+            var dialog = findFollowingDialog();
             var followingPath = path.indexOf('/following') !== -1;
             var searchInput = findFollowingSearch();
             var hasEditProfile = document.querySelector('a[href*="/accounts/edit"]') !== null;
@@ -73,9 +94,13 @@ object InstagramDomScripts {
               (dialog !== null || followingPath) &&
               searchInput !== null &&
               (ownUser.length === 0 || pathUser === ownUser);
+            var followingDialogOpen = !onOtherUserPath &&
+              dialog !== null &&
+              (ownUser.length === 0 || pathUser === ownUser);
 
             function findFollowingSearch() {
-              var scope = dialog || document;
+              var scope = dialog || (followingPath ? document : null);
+              if (!scope) return null;
               var inputs = scope.querySelectorAll('input[type="text"], input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i]');
               for (var i = 0; i < inputs.length; i++) {
                 var el = inputs[i];
@@ -90,6 +115,7 @@ object InstagramDomScripts {
               loginWall: loginWall,
               unavailable: unavailable,
               followingOpen: ownFollowingOpen,
+              followingDialogOpen: followingDialogOpen,
               hasDialog: dialog !== null || followingPath,
               hasSearch: searchInput !== null,
               onProfile: onOwnProfile,
@@ -232,27 +258,56 @@ object InstagramDomScripts {
     """.trimIndent()
 
     /**
-     * Opens the Following list from the user's own profile page.
+     * Opens the Following list dialog/page from the user's own profile page.
+     * Supports both mobile and tablet/desktop Instagram layouts.
      */
-    fun openFollowingListJs(): String = """
+    fun openFollowingListJs(ownUsername: String? = null): String {
+        val encodedOwn = jsString(ownUsername.orEmpty().lowercase())
+        return """
         (function() {
           try {
-            var links = document.querySelectorAll('a[href*="/following"], button, div[role="button"]');
-            for (var i = 0; i < links.length; i++) {
-              var el = links[i];
-              var href = (el.getAttribute('href') || '').toLowerCase();
-              var text = (el.innerText || '').trim().toLowerCase();
+            var ownUser = $encodedOwn;
+            function isVisible(el) {
+              if (!el) return false;
               var rect = el.getBoundingClientRect();
-              if (rect.width <= 0 || rect.height <= 0) continue;
-              if (href.indexOf('/following') !== -1 || /\b\d[\d.,km]*\s+following\b/.test(text) || text === 'following') {
-                // Skip if this looks like an unfollow button on another person's profile
-                if (el.tagName === 'BUTTON' && text === 'following' && href === '') continue;
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-                el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-                el.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-                el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-                el.click();
+              return rect.width > 0 && rect.height > 0;
+            }
+            function triggerClick(el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+              el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+              el.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true }));
+              el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+              el.click();
+            }
+
+            // Pass 1: explicit /following anchor inside header/main (outside nav sidebars)
+            var anchors = document.querySelectorAll('header a[href*="/following"], main a[href*="/following"], a[role="link"][href*="/following"], a[href*="/following"]');
+            for (var i = 0; i < anchors.length; i++) {
+              var a = anchors[i];
+              if (!isVisible(a) || a.closest('nav')) continue;
+              var href = (a.getAttribute('href') || '').toLowerCase();
+              if (ownUser && href.indexOf('/' + ownUser + '/following') === -1 && href.indexOf('/following') === -1) continue;
+              triggerClick(a);
+              return 'CLICKED';
+            }
+
+            // Pass 2: desktop/tablet stat item rendered without an anchor href
+            var candidates = document.querySelectorAll('header a, header button, header div[role="button"], header div[role="link"], header li, main div[role="link"], main div[role="button"], main button');
+            for (var j = 0; j < candidates.length; j++) {
+              var el = candidates[j];
+              if (!isVisible(el) || el.closest('nav')) continue;
+              var raw = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+              var aria = (el.getAttribute('aria-label') || '').toLowerCase();
+              // Skip container elements holding both followers and following stats
+              if (raw.indexOf('followers') !== -1 || aria.indexOf('followers') !== -1) continue;
+              if (aria.indexOf('unfollow') !== -1) continue;
+              var matchesStat = /^\d[\d.,\s]*[kmb]?\s+following$/.test(raw) || /^following\s+\d[\d.,\s]*[kmb]?$/.test(raw);
+              var matchesAria = aria.indexOf('following') !== -1 && (el.getAttribute('href') || '').toLowerCase().indexOf('/following') !== -1;
+              if (matchesStat || matchesAria) {
+                // Skip plain "Following" relationship button if somehow matched
+                if (el.tagName === 'BUTTON' && raw === 'following') continue;
+                triggerClick(el);
                 return 'CLICKED';
               }
             }
@@ -261,7 +316,8 @@ object InstagramDomScripts {
             return 'ERROR';
           }
         })();
-    """.trimIndent()
+        """.trimIndent()
+    }
 
     /**
      * Sets the Following search input value via React's native value setter so React state updates.
@@ -271,8 +327,9 @@ object InstagramDomScripts {
         return """
             (function() {
               try {
+                $FIND_FOLLOWING_DIALOG_JS
                 var target = $encoded;
-                var scope = document.querySelector('div[role="dialog"]') || document;
+                var scope = findFollowingDialog() || document;
                 var inputs = scope.querySelectorAll('input[type="text"], input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i]');
                 var input = null;
                 for (var i = 0; i < inputs.length; i++) {
@@ -305,8 +362,9 @@ object InstagramDomScripts {
         return """
             (function() {
               try {
+                $FIND_FOLLOWING_DIALOG_JS
                 var target = $encoded;
-                var scope = document.querySelector('div[role="dialog"]') || document;
+                var scope = findFollowingDialog() || document;
                 var hasSearch = scope.querySelector('input[type="text"], input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i]') !== null;
                 if (!hasSearch && window.location.href.toLowerCase().indexOf('/following') === -1) {
                   return 'NO_LIST';
@@ -347,8 +405,9 @@ object InstagramDomScripts {
         return """
             (function() {
               try {
+                $FIND_FOLLOWING_DIALOG_JS
                 var target = $encoded;
-                var scope = document.querySelector('div[role="dialog"]') || document;
+                var scope = findFollowingDialog() || document;
                 var links = scope.querySelectorAll('a[href]');
                 for (var i = 0; i < links.length; i++) {
                   var a = links[i];
@@ -527,7 +586,8 @@ object InstagramDomScripts {
     fun scrollSlightlyJs(deltaPx: Int): String = """
         (function() {
           try {
-            var dialog = document.querySelector('div[role="dialog"]');
+            $FIND_FOLLOWING_DIALOG_JS
+            var dialog = findFollowingDialog();
             if (dialog) {
               var scrollable = dialog.querySelector('div[style*="overflow"], ul') || dialog;
               scrollable.scrollBy({ top: $deltaPx, behavior: 'smooth' });
