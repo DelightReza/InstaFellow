@@ -15,12 +15,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,19 +41,18 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,6 +94,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.insta.fellow.R
+import com.insta.fellow.data.AppBackupData
+import com.insta.fellow.ui.components.BackupRestoreSheet
 import com.insta.fellow.ui.components.DisabledAccountsSheet
 import com.insta.fellow.ui.components.ExceptionListSheet
 import com.insta.fellow.ui.components.FileUploadCard
@@ -113,16 +114,19 @@ private val SUPPORTED_MIME_TYPES = arrayOf(
     "*/*",
 )
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FollowerCheckerScreen(
     viewModel: FollowerCheckerViewModel = viewModel(),
     isInstagramLoggedIn: Boolean = false,
     currentBrowserUrl: String = "",
     activityLog: List<UnfollowLogEntry> = emptyList(),
+    maxPerSession: Int = com.insta.fellow.unfollow.UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
+    cooldownBaseSeconds: Int = com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
     onOpenUnfollowBrowser: () -> Unit = {},
     onOpenWebBrowser: () -> Unit = {},
     onOpenRequestExport: () -> Unit = {},
+    onBackupRestored: () -> Unit = {},
     onRefreshAuth: () -> Unit = {},
     onClearActivityLog: () -> Unit = {},
 ) {
@@ -136,6 +140,8 @@ fun FollowerCheckerScreen(
     var showLogSheet by remember { mutableStateOf(false) }
     var showDisabledSheet by remember { mutableStateOf(false) }
     var showExceptionSheet by remember { mutableStateOf(false) }
+    var showBackupSheet by remember { mutableStateOf(false) }
+    var pendingBackupImport by remember { mutableStateOf<AppBackupData?>(null) }
     var showGuidesSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -149,6 +155,7 @@ fun FollowerCheckerScreen(
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
     val clipboardLabel = stringResource(R.string.clipboard_label)
     val defaultExportFilename = stringResource(R.string.default_export_filename)
+    val defaultBackupFilename = stringResource(R.string.backup_default_filename)
 
     val followersPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -171,6 +178,24 @@ fun FollowerCheckerScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.saveDiffToUri(uri)
+        }
+    }
+
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackupToUri(uri)
+        }
+    }
+
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.parseBackupFromUri(uri) { parsed ->
+                pendingBackupImport = parsed
+            }
         }
     }
 
@@ -345,67 +370,94 @@ fun FollowerCheckerScreen(
 
                         HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ToolAssistChip(
-                                label = stringResource(R.string.action_request_export),
-                                icon = Icons.Rounded.CloudDownload,
-                                iconTint = colors.tertiary,
-                                testTag = "request_export_button",
-                                onClick = onOpenRequestExport,
+                        val hasExceptions = uiState.exceptionList.isNotEmpty()
+                        val quickTools = buildList {
+                            add(
+                                ToolGridItem(
+                                    label = stringResource(R.string.action_request_export),
+                                    icon = Icons.Rounded.CloudDownload,
+                                    iconTint = colors.tertiary,
+                                    testTag = "request_export_button",
+                                    onClick = onOpenRequestExport,
+                                ),
                             )
-
-                            val hasExceptions = uiState.exceptionList.isNotEmpty()
-                            FilterChip(
-                                selected = hasExceptions,
-                                onClick = { showExceptionSheet = true },
-                                label = {
-                                    Text(
-                                        text = if (hasExceptions) {
-                                            stringResource(
-                                                R.string.action_exception_list_count,
-                                                uiState.exceptionList.size,
-                                            )
-                                        } else {
-                                            stringResource(R.string.action_exception_list)
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Shield,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                    )
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("home_exception_list_button"),
+                            add(
+                                ToolGridItem(
+                                    label = if (hasExceptions) {
+                                        stringResource(
+                                            R.string.action_exception_list_count,
+                                            uiState.exceptionList.size,
+                                        )
+                                    } else {
+                                        stringResource(R.string.action_exception_list)
+                                    },
+                                    icon = Icons.Outlined.Shield,
+                                    iconTint = if (hasExceptions) {
+                                        colors.onSecondaryContainer
+                                    } else {
+                                        colors.secondary
+                                    },
+                                    selected = hasExceptions,
+                                    testTag = "home_exception_list_button",
+                                    onClick = { showExceptionSheet = true },
+                                ),
                             )
-
                             if (uiState.disabledAccounts.isNotEmpty()) {
-                                ToolAssistChip(
-                                    label = stringResource(
-                                        R.string.action_deleted_short,
-                                        uiState.disabledAccounts.size,
+                                add(
+                                    ToolGridItem(
+                                        label = stringResource(
+                                            R.string.action_deleted_short,
+                                            uiState.disabledAccounts.size,
+                                        ),
+                                        icon = Icons.Rounded.PersonOff,
+                                        iconTint = colors.secondary,
+                                        testTag = "home_disabled_accounts_button",
+                                        onClick = { showDisabledSheet = true },
                                     ),
-                                    icon = Icons.Rounded.PersonOff,
-                                    testTag = "home_disabled_accounts_button",
-                                    onClick = { showDisabledSheet = true },
                                 )
                             }
-
                             if (activityLog.isNotEmpty()) {
-                                ToolAssistChip(
-                                    label = stringResource(R.string.action_log_short, activityLog.size),
-                                    icon = Icons.Rounded.History,
-                                    testTag = "home_activity_log_button",
-                                    onClick = { showLogSheet = true },
+                                add(
+                                    ToolGridItem(
+                                        label = stringResource(R.string.action_log_short, activityLog.size),
+                                        icon = Icons.Rounded.History,
+                                        iconTint = colors.secondary,
+                                        testTag = "home_activity_log_button",
+                                        onClick = { showLogSheet = true },
+                                    ),
                                 )
+                            }
+                            add(
+                                ToolGridItem(
+                                    label = stringResource(R.string.action_backup),
+                                    icon = Icons.Rounded.ImportExport,
+                                    iconTint = colors.primary,
+                                    testTag = "home_backup_button",
+                                    onClick = { showBackupSheet = true },
+                                ),
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            quickTools.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    rowItems.forEach { item ->
+                                        ToolGridButton(
+                                            item = item,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -456,35 +508,69 @@ fun FollowerCheckerScreen(
                             }
                         }
 
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            FileUploadCard(
-                                label = stringResource(R.string.label_followers),
-                                state = uiState.followers,
-                                onUploadClick = { followersPicker.launch(SUPPORTED_MIME_TYPES) },
-                                onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWERS) },
-                                cardTestTag = "upload_followers_button",
-                                clearTestTag = "clear_followers_button",
-                                accentColor = colors.primary,
-                                accentContainer = colors.primaryContainer,
-                                onAccentContainer = colors.onPrimaryContainer,
-                                modifier = Modifier.weight(1f),
-                            )
-                            FileUploadCard(
-                                label = stringResource(R.string.label_following),
-                                state = uiState.following,
-                                onUploadClick = { followingPicker.launch(SUPPORTED_MIME_TYPES) },
-                                onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWING) },
-                                cardTestTag = "upload_following_button",
-                                clearTestTag = "clear_following_button",
-                                accentColor = colors.secondary,
-                                accentContainer = colors.secondaryContainer,
-                                onAccentContainer = colors.onSecondaryContainer,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                FileUploadCard(
+                                    label = stringResource(R.string.label_followers),
+                                    state = uiState.followers,
+                                    onUploadClick = { followersPicker.launch(SUPPORTED_MIME_TYPES) },
+                                    onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWERS) },
+                                    cardTestTag = "upload_followers_button",
+                                    clearTestTag = "clear_followers_button",
+                                    accentColor = colors.primary,
+                                    accentContainer = colors.primaryContainer,
+                                    onAccentContainer = colors.onPrimaryContainer,
+                                    showError = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                                FileUploadCard(
+                                    label = stringResource(R.string.label_following),
+                                    state = uiState.following,
+                                    onUploadClick = { followingPicker.launch(SUPPORTED_MIME_TYPES) },
+                                    onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWING) },
+                                    cardTestTag = "upload_following_button",
+                                    clearTestTag = "clear_following_button",
+                                    accentColor = colors.secondary,
+                                    accentContainer = colors.secondaryContainer,
+                                    onAccentContainer = colors.onSecondaryContainer,
+                                    showError = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                            }
+
+                            if (uiState.followers.error != null || uiState.following.error != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = uiState.followers.error.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.error,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = uiState.following.error.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.error,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
 
                         Button(
@@ -592,9 +678,11 @@ fun FollowerCheckerScreen(
                         }
 
                         if (uiState.excludedFromLastCompare > 0 || uiState.exceptionsExcludedFromLastCompare > 0) {
-                            FlowRow(
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (uiState.excludedFromLastCompare > 0) {
                                     MetaStatPill(
@@ -607,6 +695,9 @@ fun FollowerCheckerScreen(
                                             )
                                         },
                                         testTag = "excluded_count_text",
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                     )
                                 }
                                 if (uiState.exceptionsExcludedFromLastCompare > 0) {
@@ -620,6 +711,9 @@ fun FollowerCheckerScreen(
                                             )
                                         },
                                         testTag = "exceptions_excluded_count_text",
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                     )
                                 }
                             }
@@ -697,16 +791,17 @@ fun FollowerCheckerScreen(
                                 Text(
                                     text = stringResource(R.string.action_unfollow_queue),
                                     style = MaterialTheme.typography.labelLarge,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
 
                             val downloadCd = stringResource(R.string.cd_download)
                             OutlinedButton(
                                 onClick = { saveFileLauncher.launch(defaultExportFilename) },
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = 52.dp)
                                     .semantics { contentDescription = downloadCd }
                                     .testTag("download_button"),
                             ) {
@@ -719,6 +814,7 @@ fun FollowerCheckerScreen(
                                 Text(
                                     text = stringResource(R.string.action_download),
                                     style = MaterialTheme.typography.labelLarge,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -765,6 +861,76 @@ fun FollowerCheckerScreen(
         )
     }
 
+    if (showBackupSheet) {
+        BackupRestoreSheet(
+            nonFollowersCount = uiState.diff?.size ?: 0,
+            exceptionsCount = uiState.exceptionList.size,
+            deletedCount = uiState.disabledAccounts.size,
+            activityLogCount = activityLog.size,
+            maxPerSession = maxPerSession,
+            cooldownBaseSeconds = cooldownBaseSeconds,
+            onExportClick = {
+                showBackupSheet = false
+                backupExportLauncher.launch(defaultBackupFilename)
+            },
+            onImportClick = {
+                showBackupSheet = false
+                backupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            },
+            onDismiss = { showBackupSheet = false },
+        )
+    }
+
+    pendingBackupImport?.let { backupData ->
+        AlertDialog(
+            onDismissRequest = { pendingBackupImport = null },
+            title = { Text(stringResource(R.string.backup_import_dialog_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.backup_import_dialog_summary,
+                        backupData.nonFollowers.size,
+                        backupData.exceptionList.size,
+                        backupData.disabledAccounts.size,
+                        backupData.activityLog.size,
+                        com.insta.fellow.unfollow.UnfollowConfig.formatSessionLimit(backupData.maxPerSession),
+                        backupData.cooldownBaseSeconds,
+                    ),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingBackupImport = null
+                        viewModel.importBackup(backupData, replace = false, onApplied = onBackupRestored)
+                    },
+                    modifier = Modifier.testTag("confirm_backup_merge_button"),
+                ) {
+                    Text(stringResource(R.string.action_merge))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { pendingBackupImport = null },
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            pendingBackupImport = null
+                            viewModel.importBackup(backupData, replace = true, onApplied = onBackupRestored)
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
+                        modifier = Modifier.testTag("confirm_backup_replace_button"),
+                    ) {
+                        Text(stringResource(R.string.action_replace))
+                    }
+                }
+            },
+        )
+    }
+
     if (showDebugSheet) {
         DebugLogSheet(
             isLoggedIn = isInstagramLoggedIn,
@@ -775,54 +941,85 @@ fun FollowerCheckerScreen(
     }
 }
 
+private data class ToolGridItem(
+    val label: String,
+    val icon: ImageVector,
+    val iconTint: Color,
+    val testTag: String,
+    val selected: Boolean = false,
+    val onClick: () -> Unit,
+)
+
 @Composable
-private fun ToolAssistChip(
-    label: String,
-    icon: ImageVector,
-    testTag: String,
-    iconTint: Color = MaterialTheme.colorScheme.secondary,
-    onClick: () -> Unit,
+private fun ToolGridButton(
+    item: ToolGridItem,
+    modifier: Modifier = Modifier,
 ) {
-    AssistChip(
-        onClick = onClick,
-        label = {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = item.onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (item.selected) colors.secondaryContainer else colors.surfaceContainerLowest,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (item.selected) colors.secondary.copy(alpha = 0.55f) else colors.outlineVariant,
+        ),
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .testTag(item.testTag),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = item.iconTint,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
-                text = label,
+                text = item.label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (item.selected) colors.onSecondaryContainer else colors.onSurface,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(AssistChipDefaults.IconSize),
-            )
-        },
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .testTag(testTag),
-    )
+        }
+    }
 }
 
 @Composable
 private fun MetaStatPill(
     text: String,
     testTag: String,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = CircleShape,
         color = colors.secondaryContainer,
         border = BorderStroke(1.dp, colors.outlineVariant),
-        modifier = Modifier.testTag(testTag),
+        modifier = modifier.testTag(testTag),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSecondaryContainer,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

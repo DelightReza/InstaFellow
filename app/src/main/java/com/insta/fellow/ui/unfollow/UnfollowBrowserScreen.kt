@@ -483,6 +483,7 @@ fun UnfollowBrowserScreen(
                     onDone = onNavigateBack,
                     onOpenLog = { viewModel.toggleActivityLog(true) },
                     onCooldownChanged = { seconds -> viewModel.setCooldownBaseSeconds(seconds) },
+                    onMaxPerSessionChanged = { limit -> viewModel.setMaxPerSession(limit) },
                 )
             }
         }
@@ -837,7 +838,12 @@ private fun CompactPipStatusPill(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.pip_stats_short, unfollowedCount, maxPerSession, remainingCount),
+                text = stringResource(
+                    R.string.pip_stats_short,
+                    unfollowedCount,
+                    UnfollowConfig.formatSessionLimit(maxPerSession),
+                    remainingCount,
+                ),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = AppMonoFontFamily,
                     fontSize = 9.sp,

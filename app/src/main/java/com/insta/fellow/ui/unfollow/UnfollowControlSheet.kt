@@ -65,6 +65,7 @@ fun UnfollowControlSheet(
     onDone: () -> Unit,
     onOpenLog: () -> Unit,
     onCooldownChanged: (Int) -> Unit = {},
+    onMaxPerSessionChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -103,6 +104,7 @@ fun UnfollowControlSheet(
                         onStart = onStartOrResume,
                         onOpenLog = onOpenLog,
                         onCooldownChanged = onCooldownChanged,
+                        onMaxPerSessionChanged = onMaxPerSessionChanged,
                     )
                     SheetMode.ACTIVE -> ActiveQueueContent(
                         state = state,
@@ -112,6 +114,7 @@ fun UnfollowControlSheet(
                         onStop = onStop,
                         onOpenLog = onOpenLog,
                         onCooldownChanged = onCooldownChanged,
+                        onMaxPerSessionChanged = onMaxPerSessionChanged,
                     )
                     SheetMode.BLOCKED -> BlockedContent(
                         state = state,
@@ -123,7 +126,7 @@ fun UnfollowControlSheet(
                         title = stringResource(
                             R.string.step_session_limit,
                             state.unfollowedCount,
-                            state.maxPerSession,
+                            UnfollowConfig.formatSessionLimit(state.maxPerSession),
                         ),
                         body = stringResource(R.string.session_limit_desc, state.maxPerSession),
                         onDone = onDone,
@@ -218,16 +221,17 @@ private fun ReadyContent(
     onStart: () -> Unit,
     onOpenLog: () -> Unit,
     onCooldownChanged: (Int) -> Unit,
+    onMaxPerSessionChanged: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val range = UnfollowConfig.cooldownRangeSec(state.cooldownBaseSeconds)
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(
                     R.string.queue_ready_subtitle,
                     state.remainingQueue.size,
-                    state.maxPerSession,
+                    UnfollowConfig.formatSessionLimit(state.maxPerSession),
                     range.first,
                     range.last,
                 ),
@@ -240,6 +244,10 @@ private fun ReadyContent(
                 color = colors.onSurfaceVariant,
             )
         }
+        SessionLimitSliderSection(
+            maxPerSession = state.maxPerSession,
+            onValueChange = onMaxPerSessionChanged,
+        )
         CooldownSliderSection(
             baseSeconds = state.cooldownBaseSeconds,
             onValueChange = onCooldownChanged,
@@ -282,6 +290,7 @@ private fun ActiveQueueContent(
     onStop: () -> Unit,
     onOpenLog: () -> Unit,
     onCooldownChanged: (Int) -> Unit,
+    onMaxPerSessionChanged: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val target = state.currentUsername ?: ""
@@ -367,7 +376,7 @@ private fun ActiveQueueContent(
             text = stringResource(
                 R.string.queue_stats_format,
                 state.unfollowedCount,
-                state.maxPerSession,
+                UnfollowConfig.formatSessionLimit(state.maxPerSession),
                 state.skippedCount,
                 state.remainingQueue.size,
             ),
@@ -376,6 +385,10 @@ private fun ActiveQueueContent(
         )
 
         if (!state.isRunning) {
+            SessionLimitSliderSection(
+                maxPerSession = state.maxPerSession,
+                onValueChange = onMaxPerSessionChanged,
+            )
             CooldownSliderSection(
                 baseSeconds = state.cooldownBaseSeconds,
                 onValueChange = onCooldownChanged,
@@ -389,56 +402,82 @@ private fun ActiveQueueContent(
             if (state.isRunning) {
                 OutlinedButton(
                     onClick = onPause,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .testTag("pause_unfollow_button"),
                 ) {
                     Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.action_pause),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             } else {
                 Button(
                     onClick = onResume,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .testTag("resume_unfollow_button"),
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.action_resume),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             OutlinedButton(
                 onClick = onSkip,
                 enabled = state.currentUsername != null,
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier
+                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .testTag("skip_unfollow_button"),
             ) {
                 Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.action_skip), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.action_skip),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             OutlinedButton(
                 onClick = onStop,
                 border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier
+                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .testTag("stop_unfollow_button"),
             ) {
                 Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.action_stop),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -489,13 +528,27 @@ private fun BlockedContent(
                     .heightIn(min = 48.dp)
                     .testTag("resume_after_block_button"),
             ) {
-                Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.action_resume),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             OutlinedButton(
                 onClick = onStop,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
             ) {
-                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.action_stop),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             LogChipButton(count = state.activityLog.size, onClick = onOpenLog)
         }
@@ -548,7 +601,13 @@ private fun SummaryBannerContent(
                     .heightIn(min = 48.dp)
                     .testTag("done_unfollow_button"),
             ) {
-                Text(stringResource(R.string.action_done), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.action_done),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             LogChipButton(count = logCount, onClick = onOpenLog)
         }
@@ -581,6 +640,59 @@ private fun LogChipButton(
                 color = colors.primary,
             )
         }
+    }
+}
+
+@Composable
+private fun SessionLimitSliderSection(
+    maxPerSession: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isUnlimited = UnfollowConfig.isUnlimitedSession(maxPerSession)
+    val sliderValue = if (isUnlimited) {
+        UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat()
+    } else {
+        maxPerSession.coerceIn(UnfollowConfig.SESSION_LIMIT_MIN, UnfollowConfig.SESSION_LIMIT_MAX).toFloat()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.session_limit_slider_label,
+                    UnfollowConfig.formatSessionLimit(maxPerSession),
+                ),
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
+                color = colors.secondary,
+                modifier = Modifier.testTag("session_limit_slider_label"),
+            )
+            Text(
+                text = "${UnfollowConfig.SESSION_LIMIT_MIN}–∞",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMonoFontFamily),
+                color = colors.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = sliderValue,
+            onValueChange = {
+                val rounded = kotlin.math.round(it).toInt()
+                val next = if (rounded >= UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS) {
+                    UnfollowConfig.SESSION_LIMIT_UNLIMITED
+                } else {
+                    rounded
+                }
+                onValueChange(next)
+            },
+            valueRange = UnfollowConfig.SESSION_LIMIT_MIN.toFloat()..UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("session_limit_slider"),
+        )
     }
 }
 

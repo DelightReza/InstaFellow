@@ -7,6 +7,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.insta.fellow.R
+import com.insta.fellow.data.AppBackupCodec
+import com.insta.fellow.data.AppBackupData
 import com.insta.fellow.data.DiffCacheRepository
 import com.insta.fellow.logic.FollowsLogic
 import kotlinx.coroutines.Dispatchers
@@ -314,6 +316,71 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             }.onFailure {
                 _messages.emit(UiMessage.Text(app.getString(R.string.error_save_file)))
             }
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val backup = cacheRepository.exportBackup()
+                    val json = AppBackupCodec.encode(backup)
+                    resolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray(StandardCharsets.UTF_8))
+                        stream.flush()
+                    } ?: error("Output stream unavailable")
+                    queryDisplayName(resolver, uri) ?: app.getString(R.string.backup_default_filename)
+                }
+            }
+
+            result.onSuccess { savedName ->
+                _messages.emit(UiMessage.Text(app.getString(R.string.backup_exported_msg, savedName)))
+            }.onFailure {
+                _messages.emit(UiMessage.Text(app.getString(R.string.error_backup_export)))
+            }
+        }
+    }
+
+    fun parseBackupFromUri(uri: Uri, onParsed: (AppBackupData) -> Unit) {
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val raw = readText(resolver, uri)
+                    AppBackupCodec.decode(raw)
+                }
+            }
+
+            result.onSuccess { backup ->
+                onParsed(backup)
+            }.onFailure {
+                _messages.emit(UiMessage.Text(app.getString(R.string.error_backup_import)))
+            }
+        }
+    }
+
+    fun importBackup(data: AppBackupData, replace: Boolean, onApplied: () -> Unit) {
+        val app = getApplication<Application>()
+        cacheRepository.applyBackup(data, replace = replace)
+        _uiState.update { state ->
+            state.copy(
+                diff = cacheRepository.loadDiff(),
+                disabledAccounts = cacheRepository.loadDisabledAccounts(),
+                exceptionList = cacheRepository.loadExceptionList(),
+                excludedFromLastCompare = 0,
+                exceptionsExcludedFromLastCompare = 0,
+                compareError = null,
+            )
+        }
+        onApplied()
+        val msgRes = if (replace) R.string.backup_imported_replaced else R.string.backup_imported_merged
+        viewModelScope.launch {
+            _messages.emit(UiMessage.Text(app.getString(msgRes)))
         }
     }
 

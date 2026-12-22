@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
                             isInstagramLoggedIn = unfollowState.isLoggedIn,
                             currentBrowserUrl = unfollowState.currentUrl,
                             activityLog = unfollowState.activityLog,
+                            maxPerSession = unfollowState.maxPerSession,
+                            cooldownBaseSeconds = unfollowState.cooldownBaseSeconds,
                             onOpenUnfollowBrowser = {
                                 standaloneWebMode = false
                                 requestExportMode = false
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
+                            onBackupRestored = { unfollowViewModel.reloadPersistedState() },
                             onRefreshAuth = { unfollowViewModel.refreshAuthState() },
                             onClearActivityLog = { unfollowViewModel.clearActivityLog() },
                         )

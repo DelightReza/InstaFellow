@@ -114,6 +114,8 @@ fun DisabledAccountsSheet(
                         text = stringResource(R.string.disabled_accounts_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
             } else {

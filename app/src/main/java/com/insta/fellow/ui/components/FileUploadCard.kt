@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ fun FileUploadCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     accentContainer: Color = MaterialTheme.colorScheme.primaryContainer,
     onAccentContainer: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    showError: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
@@ -76,12 +78,12 @@ fun FileUploadCard(
     val clearCd = stringResource(R.string.cd_clear_file, label)
     val uploadHint = stringResource(R.string.upload_hint)
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+    val cardContent: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (!showError) Modifier.fillMaxHeight() else Modifier),
+        ) {
             OutlinedCard(
                 onClick = onUploadClick,
                 shape = MaterialTheme.shapes.large,
@@ -92,14 +94,16 @@ fun FileUploadCard(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 136.dp)
+                    .then(if (!showError) Modifier.fillMaxHeight() else Modifier)
+                    .heightIn(min = 160.dp)
                     .semantics { contentDescription = cardCd }
                     .testTag(cardTestTag),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 136.dp)
+                        .then(if (!showError) Modifier.fillMaxHeight() else Modifier)
+                        .heightIn(min = 160.dp)
                         .padding(horizontal = 12.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
@@ -195,13 +199,27 @@ fun FileUploadCard(
             }
         }
 
-        if (state.error != null) {
-            Text(
-                text = state.error,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.error,
-                textAlign = TextAlign.Center,
-            )
+    }
+
+    if (showError) {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            cardContent()
+            if (state.error != null) {
+                Text(
+                    text = state.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    } else {
+        Box(modifier = modifier) {
+            cardContent()
         }
     }
 }

@@ -162,6 +162,50 @@ class DiffCacheRepository(context: Context) {
         prefs.edit { putInt(KEY_COOLDOWN_BASE_SEC, clamped) }
     }
 
+    fun loadMaxPerSession(): Int {
+        val stored = prefs.getInt(
+            KEY_MAX_PER_SESSION,
+            com.insta.fellow.unfollow.UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
+        )
+        return com.insta.fellow.unfollow.UnfollowConfig.normalizeSessionLimit(stored)
+    }
+
+    fun saveMaxPerSession(limit: Int) {
+        val normalized = com.insta.fellow.unfollow.UnfollowConfig.normalizeSessionLimit(limit)
+        prefs.edit { putInt(KEY_MAX_PER_SESSION, normalized) }
+    }
+
+    fun exportBackup(): AppBackupData {
+        return AppBackupData(
+            version = AppBackupCodec.CURRENT_VERSION,
+            exportedAtMs = System.currentTimeMillis(),
+            nonFollowers = loadDiff().orEmpty(),
+            exceptionList = loadExceptionList(),
+            disabledAccounts = loadDisabledAccounts(),
+            activityLog = loadActivityLog(),
+            cooldownBaseSeconds = loadCooldownBaseSec(),
+            maxPerSession = loadMaxPerSession(),
+        )
+    }
+
+    fun applyBackup(incoming: AppBackupData, replace: Boolean) {
+        val target = if (replace) {
+            incoming
+        } else {
+            AppBackupCodec.merge(existing = exportBackup(), incoming = incoming)
+        }
+        if (target.nonFollowers.isEmpty() && replace) {
+            clearDiff()
+        } else {
+            saveDiff(target.nonFollowers)
+        }
+        saveExceptionList(target.exceptionList)
+        saveDisabledAccounts(target.disabledAccounts)
+        saveActivityLog(target.activityLog)
+        saveCooldownBaseSec(target.cooldownBaseSeconds)
+        saveMaxPerSession(target.maxPerSession)
+    }
+
     companion object {
         private const val PREFS_NAME = "igfollowers_prefs"
         private const val KEY_CACHED_DIFF = "igfollowers_cached_diff"
@@ -169,6 +213,7 @@ class DiffCacheRepository(context: Context) {
         private const val KEY_DISABLED_ACCOUNTS = "igfollowers_disabled_accounts"
         private const val KEY_EXCEPTION_LIST = "igfollowers_exception_list"
         private const val KEY_COOLDOWN_BASE_SEC = "igfollowers_cooldown_base_sec"
+        private const val KEY_MAX_PER_SESSION = "igfollowers_max_per_session"
         private const val MAX_LOG_ENTRIES = 250
     }
 }

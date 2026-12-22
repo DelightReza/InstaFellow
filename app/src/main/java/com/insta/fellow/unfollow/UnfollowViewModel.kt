@@ -40,6 +40,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             isLoggedIn = InstagramAuthHelper.isLoggedIn(),
             step = if (InstagramAuthHelper.isLoggedIn()) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
             cooldownBaseSeconds = cacheRepository.loadCooldownBaseSec(),
+            maxPerSession = cacheRepository.loadMaxPerSession(),
             activityLog = cacheRepository.loadActivityLog(),
         ),
     )
@@ -232,6 +233,22 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(cooldownBaseSeconds = clamped) }
     }
 
+    fun setMaxPerSession(limit: Int) {
+        val normalized = UnfollowConfig.normalizeSessionLimit(limit)
+        cacheRepository.saveMaxPerSession(normalized)
+        _uiState.update { it.copy(maxPerSession = normalized) }
+    }
+
+    fun reloadPersistedState() {
+        _uiState.update { state ->
+            state.copy(
+                cooldownBaseSeconds = cacheRepository.loadCooldownBaseSec(),
+                maxPerSession = cacheRepository.loadMaxPerSession(),
+                activityLog = cacheRepository.loadActivityLog(),
+            )
+        }
+    }
+
     fun browserGoBack() {
         val wv = webViewRef?.get() ?: return
         if (wv.canGoBack()) wv.goBack()
@@ -387,7 +404,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private suspend fun runQueueLoop() {
         while (true) {
             val state = _uiState.value
-            if (state.unfollowedCount >= state.maxPerSession) {
+            if (!UnfollowConfig.isUnlimitedSession(state.maxPerSession) &&
+                state.unfollowedCount >= state.maxPerSession
+            ) {
                 _uiState.update {
                     it.copy(
                         step = UnfollowStep.SESSION_LIMIT_REACHED,
@@ -596,7 +615,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             returnToFollowingList()
 
             val updated = _uiState.value
-            if (updated.unfollowedCount >= updated.maxPerSession) {
+            if (!UnfollowConfig.isUnlimitedSession(updated.maxPerSession) &&
+                updated.unfollowedCount >= updated.maxPerSession
+            ) {
                 _uiState.update {
                     it.copy(
                         step = UnfollowStep.SESSION_LIMIT_REACHED,

@@ -195,4 +195,18 @@ class UnfollowLogicTest {
         val detectOwn = InstagramDomScripts.detectOwnUsernameJs()
         assertTrue(detectOwn.contains("accounts/edit"))
     }
+
+    @Test
+    fun sessionLimitHelpers_supportUnlimitedAndFiniteRange() {
+        assertEquals(25, UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION)
+        assertTrue(UnfollowConfig.isUnlimitedSession(0))
+        assertFalse(UnfollowConfig.isUnlimitedSession(25))
+        assertEquals(0, UnfollowConfig.normalizeSessionLimit(0))
+        assertEquals(5, UnfollowConfig.normalizeSessionLimit(-3))
+        assertEquals(5, UnfollowConfig.normalizeSessionLimit(1))
+        assertEquals(25, UnfollowConfig.normalizeSessionLimit(25))
+        assertEquals(50, UnfollowConfig.normalizeSessionLimit(999))
+        assertEquals("∞", UnfollowConfig.formatSessionLimit(0))
+        assertEquals("25", UnfollowConfig.formatSessionLimit(25))
+    }
 }
