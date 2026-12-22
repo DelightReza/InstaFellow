@@ -14,7 +14,6 @@
     <string name="action_clear">Clear</string>
     <string name="action_download">Download as text file</string>
     <string name="action_unfollow_queue">Unfollow Non-Followers</string>
-    <string name="action_view_log">Activity Log (%1$d)</string>
     <string name="cd_download">Download list as text file</string>
     <string name="cd_copy_username">Copy %1$s</string>
     <string name="cd_copied_username">Copied %1$s</string>
@@ -28,10 +27,8 @@
     <string name="error_save_file">Could not save the text file.</string>
     <string name="error_open_link">Could not open the link.</string>
     <string name="msg_saved_file">Saved %1$s</string>
-    <string name="msg_copied">Copied @%1$s</string>
     <string name="clipboard_label">Instagram username</string>
 
-    <string name="results_empty">Results will appear here</string>
     <string name="results_none">No results</string>
     <string name="results_count_one">1 account found</string>
     <string name="results_count_many">%1$d accounts found</string>
@@ -52,10 +49,8 @@
 
     <!-- Login & Unfollow Browser -->
     <string name="login_status_signed_in">Instagram signed in</string>
-    <string name="login_status_required">Login required</string>
     <string name="status_signed_in_short">Signed in</string>
     <string name="status_login_short">Login</string>
-    <string name="browser_home_url">instagram.com</string>
 
     <string name="cd_browser_back">Navigate back</string>
     <string name="cd_browser_forward">Navigate forward</string>
@@ -83,7 +78,6 @@
     <string name="queue_stats_format">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
 
     <string name="step_idle">Ready to start</string>
-    <string name="step_login_required">Waiting for Instagram login\u2026</string>
     <string name="step_opening_instagram">Opening Instagram\u2026</string>
     <string name="step_opening_profile">Opening your profile\u2026</string>
     <string name="step_opening_following">Opening Following list\u2026</string>
@@ -130,8 +124,6 @@
     <!-- Standalone Web & Debug Menu -->
     <string name="cd_open_web">Continue to WebInsta (hold 3s for debug logs)</string>
     <string name="action_continue_webinsta">Continue to WebInsta</string>
-    <string name="action_sign_in_web">Sign in on Instagram Web</string>
-    <string name="action_open_web">Open Instagram Web</string>
     <string name="action_show_queue">Queue</string>
     <string name="action_hide_queue">Full Web</string>
     <string name="debug_menu_title">Debug Logs</string>
@@ -140,13 +132,11 @@
     <string name="debug_logs_copied">Debug report copied to clipboard</string>
     <string name="debug_logs_empty">No logs recorded yet.</string>
     <string name="reason_not_found_saved">Profile unavailable — saved so future compares skip it</string>
-    <string name="action_disabled_accounts">Deleted Accounts (%1$d)</string>
     <string name="disabled_accounts_title">Saved Deleted Accounts</string>
     <string name="disabled_accounts_desc">Verified unavailable or deleted accounts are skipped automatically on future compares.</string>
     <string name="disabled_accounts_empty">No saved deleted accounts yet.</string>
     <string name="excluded_from_compare_one">1 saved deleted account skipped</string>
     <string name="excluded_from_compare_many">%1$d saved deleted accounts skipped</string>
-    <string name="action_restore_account">Restore</string>
     <string name="cd_restore_account">Restore %1$s for future compares</string>
     <string name="action_clear_saved">Clear All</string>
 
@@ -187,21 +177,10 @@
     <string name="results_no_match">No matching accounts</string>
     <string name="results_filtered_count">Showing %1$d of %2$d accounts</string>
 
-    <!-- Request Export Shortcut -->
-    <string name="action_request_export">Request Export</string>
-    <string name="export_guide_title">Export Checklist</string>
-    <string name="export_guide_step_1">Pick Some of your information \u2192 Followers and following only</string>
-    <string name="export_guide_step_2">Set Date range to All time</string>
-    <string name="export_guide_step_3">Set Format to JSON (or HTML)</string>
-    <string name="export_guide_step_4">Verify notification email (add one if missing) and finish any prompt</string>
-    <string name="cd_toggle_export_guide">Toggle export checklist</string>
-    <string name="cd_dismiss_export_guide">Hide export checklist</string>
-
     <!-- Redesign & Guides Sheet -->
     <string name="cd_open_guides">Open guides and tutorial</string>
     <string name="guides_sheet_title">Guides &amp; Info</string>
     <string name="section_import_title">Import Exports</string>
-    <string name="section_manage_title">Tools &amp; Lists</string>
     <string name="section_results_title">Results</string>
     <string name="account_count_one">1 account</string>
     <string name="account_count_many">%1$d accounts</string>
@@ -210,5 +189,5 @@
     <string name="action_deleted_short">Deleted (%1$d)</string>
     <string name="status_not_signed_in">Not signed in</string>
     <string name="session_card_hint">Hold WebInsta 3s for debug logs</string>
-    <string name="action_open_export_from_guide">Open Export Shortcut</string>
+    <string name="action_request_export">Request Export</string>
 </resources>

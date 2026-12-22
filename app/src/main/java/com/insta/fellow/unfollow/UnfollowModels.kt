@@ -3,7 +3,7 @@ package com.insta.fellow.unfollow
 object UnfollowConfig {
     const val INSTAGRAM_HOME_URL = "https://www.instagram.com/"
     const val INSTAGRAM_LOGIN_URL = "https://www.instagram.com/accounts/login/"
-    const val INSTAGRAM_EXPORT_URL = "https://accountscenter.instagram.com/info_and_permissions/dyi/"
+    const val INSTAGRAM_EXPORT_URL = "https://www.instagram.com/download/request/"
     const val MAX_UNFOLLOWS_PER_SESSION = 25
     const val COOLDOWN_BASE_MIN_SEC = 3
     const val COOLDOWN_BASE_MAX_SEC = 25

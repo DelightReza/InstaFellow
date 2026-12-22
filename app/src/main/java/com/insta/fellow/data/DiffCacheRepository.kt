@@ -1,6 +1,7 @@
 package com.insta.fellow.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.insta.fellow.unfollow.UnfollowLogEntry
 import com.insta.fellow.unfollow.UnfollowOutcome
 import kotlinx.serialization.encodeToString
@@ -40,11 +41,11 @@ class DiffCacheRepository(context: Context) {
 
     fun saveDiff(diff: List<String>) {
         val array = JsonArray(diff.map { JsonPrimitive(it) })
-        prefs.edit().putString(KEY_CACHED_DIFF, Json.encodeToString(array)).apply()
+        prefs.edit { putString(KEY_CACHED_DIFF, Json.encodeToString(array)) }
     }
 
     fun clearDiff() {
-        prefs.edit().remove(KEY_CACHED_DIFF).apply()
+        prefs.edit { remove(KEY_CACHED_DIFF) }
     }
 
     fun loadActivityLog(): List<UnfollowLogEntry> {
@@ -79,11 +80,11 @@ class DiffCacheRepository(context: Context) {
                 }
             },
         )
-        prefs.edit().putString(KEY_ACTIVITY_LOG, Json.encodeToString(array)).apply()
+        prefs.edit { putString(KEY_ACTIVITY_LOG, Json.encodeToString(array)) }
     }
 
     fun clearActivityLog() {
-        prefs.edit().remove(KEY_ACTIVITY_LOG).apply()
+        prefs.edit { remove(KEY_ACTIVITY_LOG) }
     }
 
     fun loadDisabledAccounts(): List<String> {
@@ -107,11 +108,11 @@ class DiffCacheRepository(context: Context) {
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
         val array = JsonArray(unique.map { JsonPrimitive(it) })
-        prefs.edit().putString(KEY_DISABLED_ACCOUNTS, Json.encodeToString(array)).apply()
+        prefs.edit { putString(KEY_DISABLED_ACCOUNTS, Json.encodeToString(array)) }
     }
 
     fun clearDisabledAccounts() {
-        prefs.edit().remove(KEY_DISABLED_ACCOUNTS).apply()
+        prefs.edit { remove(KEY_DISABLED_ACCOUNTS) }
     }
 
     fun loadExceptionList(): List<String> {
@@ -135,11 +136,11 @@ class DiffCacheRepository(context: Context) {
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
         val array = JsonArray(unique.map { JsonPrimitive(it) })
-        prefs.edit().putString(KEY_EXCEPTION_LIST, Json.encodeToString(array)).apply()
+        prefs.edit { putString(KEY_EXCEPTION_LIST, Json.encodeToString(array)) }
     }
 
     fun clearExceptionList() {
-        prefs.edit().remove(KEY_EXCEPTION_LIST).apply()
+        prefs.edit { remove(KEY_EXCEPTION_LIST) }
     }
 
     fun loadCooldownBaseSec(): Int {
@@ -158,7 +159,7 @@ class DiffCacheRepository(context: Context) {
             com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MIN_SEC,
             com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_BASE_MAX_SEC,
         )
-        prefs.edit().putInt(KEY_COOLDOWN_BASE_SEC, clamped).apply()
+        prefs.edit { putInt(KEY_COOLDOWN_BASE_SEC, clamped) }
     }
 
     companion object {

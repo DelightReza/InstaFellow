@@ -18,23 +18,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,19 +58,6 @@ import com.insta.fellow.debug.DebugLogEntry
 import com.insta.fellow.debug.DebugLogger
 import com.insta.fellow.debug.DebugTag
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.ErrorRed
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextBody
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextFaint
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletContainer
-import com.insta.fellow.ui.theme.VioletLight
 import com.insta.fellow.unfollow.InstagramAuthHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,6 +75,7 @@ fun DebugLogSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val allEntries by DebugLogger.entries.collectAsStateWithLifecycle()
     val userAgent by DebugLogger.activeUserAgent.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.colorScheme
 
     var selectedTag by remember { mutableStateOf<DebugTag?>(null) }
     var cookieKeys by remember(isLoggedIn, allEntries.size) {
@@ -106,8 +95,8 @@ fun DebugLogSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceCard,
-        contentColor = TextPrimary,
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -128,13 +117,13 @@ fun DebugLogSheet(
                     Icon(
                         imageVector = Icons.Rounded.BugReport,
                         contentDescription = null,
-                        tint = VioletLight,
+                        tint = colors.primary,
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
                         text = stringResource(R.string.debug_menu_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary,
+                        color = colors.onSurface,
                     )
                 }
 
@@ -147,23 +136,22 @@ fun DebugLogSheet(
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = null,
-                        tint = TextMuted,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.action_clear),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextMuted,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
 
             // Diagnostic summary card (safe metadata only — no cookie values or credentials)
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, BorderSubtle),
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(
+                    containerColor = colors.surfaceContainer,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -203,8 +191,6 @@ fun DebugLogSheet(
                             Toast.LENGTH_SHORT,
                         ).show()
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, BorderMuted),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -213,18 +199,16 @@ fun DebugLogSheet(
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
                         contentDescription = null,
-                        tint = TextSecondary,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.debug_copy_logs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
 
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = {
                         onRefreshAuth()
                         cookieKeys = InstagramAuthHelper.getCookieKeyNames()
@@ -233,8 +217,6 @@ fun DebugLogSheet(
                             "Manual cookie check: loggedIn=${InstagramAuthHelper.isLoggedIn()}, keys=$cookieKeys",
                         )
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, BorderMuted),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -243,14 +225,12 @@ fun DebugLogSheet(
                     Icon(
                         imageVector = Icons.Rounded.Cookie,
                         contentDescription = null,
-                        tint = VioletLight,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.debug_check_cookies),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VioletLight,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
@@ -266,10 +246,6 @@ fun DebugLogSheet(
                     selected = selectedTag == null,
                     onClick = { selectedTag = null },
                     label = { Text("All (${allEntries.size})", style = MaterialTheme.typography.labelMedium) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = VioletContainer,
-                        selectedLabelColor = VioletLight,
-                    ),
                 )
                 DebugTag.entries.forEach { tag ->
                     val count = allEntries.count { it.tag == tag }
@@ -277,19 +253,17 @@ fun DebugLogSheet(
                         selected = selectedTag == tag,
                         onClick = { selectedTag = if (selectedTag == tag) null else tag },
                         label = { Text("${tag.name} ($count)", style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VioletContainer,
-                            selectedLabelColor = VioletLight,
-                        ),
                     )
                 }
             }
 
             // Log list
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, BorderSubtle),
+            OutlinedCard(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = colors.surfaceContainerLowest,
+                ),
+                border = BorderStroke(1.dp, colors.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (filteredEntries.isEmpty()) {
@@ -302,7 +276,7 @@ fun DebugLogSheet(
                         Text(
                             text = stringResource(R.string.debug_logs_empty),
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextFaint,
+                            color = colors.onSurfaceVariant,
                         )
                     }
                 } else {
@@ -313,9 +287,11 @@ fun DebugLogSheet(
                             .heightIn(max = 300.dp)
                             .testTag("debug_log_list"),
                     ) {
-                        items(filteredEntries, key = { it.id }) { entry ->
+                        itemsIndexed(filteredEntries, key = { _, entry -> entry.id }) { index, entry ->
                             DebugLogRow(entry = entry, timeText = timeFmt.format(Date(entry.timestampMs)))
-                            HorizontalDivider(thickness = 1.dp, color = SurfaceHover)
+                            if (index < filteredEntries.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+                            }
                         }
                     }
                 }
@@ -326,6 +302,7 @@ fun DebugLogSheet(
 
 @Composable
 private fun DiagLine(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -336,7 +313,7 @@ private fun DiagLine(label: String, value: String) {
                 fontFamily = AppMonoFontFamily,
                 fontSize = 11.sp,
             ),
-            color = TextDim,
+            color = colors.onSurfaceVariant,
         )
         Text(
             text = value,
@@ -344,7 +321,7 @@ private fun DiagLine(label: String, value: String) {
                 fontFamily = AppMonoFontFamily,
                 fontSize = 11.sp,
             ),
-            color = TextSecondary,
+            color = colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -357,12 +334,13 @@ private fun DebugLogRow(
     entry: DebugLogEntry,
     timeText: String,
 ) {
+    val colors = MaterialTheme.colorScheme
     val tagColor = when (entry.tag) {
-        DebugTag.ERROR -> ErrorRed
-        DebugTag.AUTH -> VioletLight
-        DebugTag.WEB -> TextSecondary
-        DebugTag.JS -> TextMuted
-        DebugTag.QUEUE -> VioletLight
+        DebugTag.ERROR -> colors.error
+        DebugTag.AUTH -> colors.tertiary
+        DebugTag.WEB -> colors.onSurface
+        DebugTag.JS -> colors.onSurfaceVariant
+        DebugTag.QUEUE -> colors.primary
     }
 
     Column(
@@ -381,7 +359,7 @@ private fun DebugLogRow(
                     fontFamily = AppMonoFontFamily,
                     fontSize = 10.sp,
                 ),
-                color = TextDim,
+                color = colors.onSurfaceVariant,
             )
             Text(
                 text = entry.tag.name,
@@ -399,7 +377,7 @@ private fun DebugLogRow(
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
             ),
-            color = TextBody,
+            color = colors.onSurface,
         )
     }
 }

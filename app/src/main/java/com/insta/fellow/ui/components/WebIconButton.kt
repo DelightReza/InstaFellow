@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Icon
@@ -29,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -42,13 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.insta.fellow.R
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.VioletBorder
-import com.insta.fellow.ui.theme.VioletContainer
-import com.insta.fellow.ui.theme.VioletLight
-import com.insta.fellow.ui.theme.VioletPrimary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -56,7 +49,7 @@ private const val DEBUG_HOLD_DURATION_MS = 3_000L
 private const val HOLD_TICK_MS = 50L
 
 /**
- * Labeled WebInsta action pill with a >=48dp touch target:
+ * Material 3 tonal action button for WebInsta with a >=48dp touch target:
  * - Short tap opens the Chrome-style Instagram Web browser directly.
  * - Holding for 3 full seconds fills the bottom progress bar and opens the debug log menu.
  */
@@ -67,6 +60,7 @@ fun WebIconButton(
     onLongPressDebug: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
@@ -74,17 +68,23 @@ fun WebIconButton(
     var holdProgress by remember { mutableFloatStateOf(0f) }
 
     val cd = stringResource(R.string.cd_open_web)
-    val pillShape = RoundedCornerShape(14.dp)
+    val shape = MaterialTheme.shapes.extraLarge
+    val buttonBrush = if (isLoggedIn) {
+        Brush.horizontalGradient(listOf(colors.primary, colors.secondary))
+    } else {
+        Brush.horizontalGradient(listOf(colors.primaryContainer, colors.secondaryContainer))
+    }
+    val contentColor = if (isLoggedIn) colors.onPrimary else colors.onPrimaryContainer
 
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(pillShape)
-            .background(if (isLoggedIn) VioletContainer else SurfaceHover)
+            .clip(shape)
+            .background(buttonBrush)
             .border(
                 width = 1.dp,
-                color = if (isLoggedIn) VioletBorder else BorderMuted,
-                shape = pillShape,
+                color = if (isLoggedIn) colors.primary.copy(alpha = 0.25f) else colors.primary.copy(alpha = 0.35f),
+                shape = shape,
             )
             .semantics {
                 role = Role.Button
@@ -126,31 +126,32 @@ fun WebIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Language,
                 contentDescription = null,
-                tint = if (isLoggedIn) VioletLight else TextPrimary,
+                tint = contentColor,
                 modifier = Modifier.size(18.dp),
             )
             Text(
                 text = stringResource(R.string.action_continue_webinsta),
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isLoggedIn) VioletLight else TextPrimary,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
         if (holdProgress > 0f) {
+            val indicatorColor = colors.primary
             Canvas(modifier = Modifier.matchParentSize()) {
                 val strokePx = 3.dp.toPx()
                 val y = size.height - strokePx / 2f
                 drawLine(
-                    color = VioletPrimary,
+                    color = indicatorColor,
                     start = Offset(0f, y),
                     end = Offset(size.width * holdProgress, y),
                     strokeWidth = strokePx,

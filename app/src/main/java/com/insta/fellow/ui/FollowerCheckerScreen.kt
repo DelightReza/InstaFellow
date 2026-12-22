@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -32,34 +32,42 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +82,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -93,22 +102,6 @@ import com.insta.fellow.ui.components.GuidesSheet
 import com.insta.fellow.ui.components.OutputBox
 import com.insta.fellow.ui.components.WebIconButton
 import com.insta.fellow.ui.debug.DebugLogSheet
-import com.insta.fellow.ui.theme.BgCanvas
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.IndigoGlow
-import com.insta.fellow.ui.theme.StatusAmber
-import com.insta.fellow.ui.theme.StatusEmerald
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextBody
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.VioletBorder
-import com.insta.fellow.ui.theme.VioletContainer
-import com.insta.fellow.ui.theme.VioletLight
-import com.insta.fellow.ui.theme.VioletPrimary
 import com.insta.fellow.ui.unfollow.ActivityLogSheet
 import com.insta.fellow.unfollow.UnfollowLogEntry
 import kotlinx.coroutines.launch
@@ -120,7 +113,7 @@ private val SUPPORTED_MIME_TYPES = arrayOf(
     "*/*",
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FollowerCheckerScreen(
     viewModel: FollowerCheckerViewModel = viewModel(),
@@ -129,7 +122,7 @@ fun FollowerCheckerScreen(
     activityLog: List<UnfollowLogEntry> = emptyList(),
     onOpenUnfollowBrowser: () -> Unit = {},
     onOpenWebBrowser: () -> Unit = {},
-    onOpenExportShortcut: () -> Unit = {},
+    onOpenRequestExport: () -> Unit = {},
     onRefreshAuth: () -> Unit = {},
     onClearActivityLog: () -> Unit = {},
 ) {
@@ -137,6 +130,8 @@ fun FollowerCheckerScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val colors = MaterialTheme.colorScheme
 
     var showLogSheet by remember { mutableStateOf(false) }
     var showDisabledSheet by remember { mutableStateOf(false) }
@@ -189,7 +184,7 @@ fun FollowerCheckerScreen(
 
     val openUrl: (String) -> Unit = { url ->
         runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
@@ -206,32 +201,111 @@ fun FollowerCheckerScreen(
         viewModel.onUsernameCopied(username)
     }
 
-    val primaryGlow = VioletPrimary.copy(alpha = 0.14f)
-    val secondaryGlow = IndigoGlow.copy(alpha = 0.10f)
+    val primaryGlow = colors.primary.copy(alpha = 0.16f)
+    val secondaryGlow = colors.secondary.copy(alpha = 0.15f)
+    val tertiaryGlow = colors.tertiary.copy(alpha = 0.12f)
 
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgCanvas)
+            .background(colors.background)
             .drawBehind {
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(primaryGlow, Color.Transparent),
-                        center = Offset(size.width * 0.18f, 0f),
+                        center = Offset(size.width * 0.12f, 0f),
                         radius = size.width * 0.95f,
                     ),
                 )
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(secondaryGlow, Color.Transparent),
-                        center = Offset(size.width * 0.92f, size.height * 0.12f),
-                        radius = size.width * 0.7f,
+                        center = Offset(size.width * 0.95f, size.height * 0.18f),
+                        radius = size.width * 0.85f,
                     ),
                 )
-            },
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tertiaryGlow, Color.Transparent),
+                        center = Offset(size.width * 0.2f, size.height * 0.85f),
+                        radius = size.width * 0.9f,
+                    ),
+                )
+            }
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = colors.surfaceContainer.copy(alpha = 0.94f),
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(
+                                    brush = Brush.linearGradient(
+                                        listOf(colors.primary, colors.secondary),
+                                    ),
+                                    shape = MaterialTheme.shapes.medium,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                                contentDescription = null,
+                                tint = colors.onPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.hero_title),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.hero_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    FilledTonalIconButton(
+                        onClick = { showGuidesSheet = true },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer,
+                        ),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .testTag("guides_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = stringResource(R.string.cd_open_guides),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                },
+            )
+        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -242,94 +316,25 @@ fun FollowerCheckerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 600.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Top Brand Header + Guides / Tutorial Icon
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = VioletContainer,
-                            border = BorderStroke(1.dp, VioletBorder.copy(alpha = 0.5f)),
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CompareArrows,
-                                    contentDescription = null,
-                                    tint = VioletLight,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = stringResource(R.string.hero_title),
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(R.string.hero_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Surface(
-                        shape = CircleShape,
-                        color = SurfaceCard,
-                        border = BorderStroke(1.dp, BorderSubtle),
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        IconButton(
-                            onClick = { showGuidesSheet = true },
-                            modifier = Modifier.testTag("guides_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                                contentDescription = stringResource(R.string.cd_open_guides),
-                                tint = VioletLight,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                }
-
                 // Instagram Session & Quick Tools Card
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isInstagramLoggedIn) VioletBorder.copy(alpha = 0.45f) else BorderSubtle,
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = colors.surfaceContainerLow,
                     ),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -345,7 +350,7 @@ fun FollowerCheckerScreen(
                                     modifier = Modifier
                                         .size(10.dp)
                                         .background(
-                                            color = if (isInstagramLoggedIn) StatusEmerald else StatusAmber,
+                                            color = if (isInstagramLoggedIn) colors.tertiary else colors.outline,
                                             shape = CircleShape,
                                         ),
                                 )
@@ -357,14 +362,14 @@ fun FollowerCheckerScreen(
                                             stringResource(R.string.status_not_signed_in)
                                         },
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = TextPrimary,
+                                        color = colors.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = stringResource(R.string.session_card_hint),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextDim,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -380,53 +385,66 @@ fun FollowerCheckerScreen(
                             )
                         }
 
-                        HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                        HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
 
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            QuickToolChip(
+                            ToolAssistChip(
                                 label = stringResource(R.string.action_request_export),
                                 icon = Icons.Rounded.CloudDownload,
-                                highlighted = false,
+                                iconTint = colors.tertiary,
                                 testTag = "request_export_button",
-                                onClick = onOpenExportShortcut,
+                                onClick = onOpenRequestExport,
                             )
 
-                            QuickToolChip(
-                                label = if (uiState.exceptionList.isEmpty()) {
-                                    stringResource(R.string.action_exception_list)
-                                } else {
-                                    stringResource(
-                                        R.string.action_exception_list_count,
-                                        uiState.exceptionList.size,
+                            val hasExceptions = uiState.exceptionList.isNotEmpty()
+                            FilterChip(
+                                selected = hasExceptions,
+                                onClick = { showExceptionSheet = true },
+                                label = {
+                                    Text(
+                                        text = if (hasExceptions) {
+                                            stringResource(
+                                                R.string.action_exception_list_count,
+                                                uiState.exceptionList.size,
+                                            )
+                                        } else {
+                                            stringResource(R.string.action_exception_list)
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 },
-                                icon = Icons.Outlined.Shield,
-                                highlighted = uiState.exceptionList.isNotEmpty(),
-                                testTag = "home_exception_list_button",
-                                onClick = { showExceptionSheet = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Shield,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("home_exception_list_button"),
                             )
 
                             if (uiState.disabledAccounts.isNotEmpty()) {
-                                QuickToolChip(
+                                ToolAssistChip(
                                     label = stringResource(
                                         R.string.action_deleted_short,
                                         uiState.disabledAccounts.size,
                                     ),
                                     icon = Icons.Rounded.PersonOff,
-                                    highlighted = false,
                                     testTag = "home_disabled_accounts_button",
                                     onClick = { showDisabledSheet = true },
                                 )
                             }
 
                             if (activityLog.isNotEmpty()) {
-                                QuickToolChip(
+                                ToolAssistChip(
                                     label = stringResource(R.string.action_log_short, activityLog.size),
                                     icon = Icons.Rounded.History,
-                                    highlighted = false,
                                     testTag = "home_activity_log_button",
                                     onClick = { showLogSheet = true },
                                 )
@@ -436,10 +454,12 @@ fun FollowerCheckerScreen(
                 }
 
                 // Import & Compare Card
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = colors.surfaceContainerLow,
+                    ),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -456,7 +476,7 @@ fun FollowerCheckerScreen(
                             Text(
                                 text = stringResource(R.string.section_import_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
+                                color = colors.onSurface,
                             )
 
                             AnimatedVisibility(
@@ -473,7 +493,6 @@ fun FollowerCheckerScreen(
                                     Text(
                                         text = stringResource(R.string.action_clear),
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = TextMuted,
                                     )
                                 }
                             }
@@ -491,6 +510,9 @@ fun FollowerCheckerScreen(
                                 onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWERS) },
                                 cardTestTag = "upload_followers_button",
                                 clearTestTag = "clear_followers_button",
+                                accentColor = colors.primary,
+                                accentContainer = colors.primaryContainer,
+                                onAccentContainer = colors.onPrimaryContainer,
                                 modifier = Modifier.weight(1f),
                             )
                             FileUploadCard(
@@ -500,17 +522,15 @@ fun FollowerCheckerScreen(
                                 onClearClick = { viewModel.clearSlot(UploadSlotType.FOLLOWING) },
                                 cardTestTag = "upload_following_button",
                                 clearTestTag = "clear_following_button",
+                                accentColor = colors.secondary,
+                                accentContainer = colors.secondaryContainer,
+                                onAccentContainer = colors.onSecondaryContainer,
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
                         Button(
                             onClick = { viewModel.compare() },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = TextPrimary,
-                            ),
                             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -518,7 +538,7 @@ fun FollowerCheckerScreen(
                                 .testTag("compare_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.CompareArrows,
+                                imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -533,7 +553,7 @@ fun FollowerCheckerScreen(
                             Text(
                                 text = uiState.compareError.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
+                                color = colors.error,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -554,10 +574,12 @@ fun FollowerCheckerScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = colors.surfaceContainerLow,
+                    ),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -574,13 +596,17 @@ fun FollowerCheckerScreen(
                             Text(
                                 text = stringResource(R.string.section_results_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
+                                color = colors.onSurface,
                             )
 
                             if (diff != null) {
                                 Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (diff.isNotEmpty()) VioletContainer else SurfaceHover,
+                                    shape = CircleShape,
+                                    color = if (diff.isNotEmpty()) {
+                                        colors.tertiaryContainer
+                                    } else {
+                                        colors.surfaceContainerHighest
+                                    },
                                 ) {
                                     Text(
                                         text = when {
@@ -594,9 +620,13 @@ fun FollowerCheckerScreen(
                                             else -> stringResource(R.string.results_count_many, diff.size)
                                         },
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (diff.isNotEmpty()) VioletLight else TextMuted,
+                                        color = if (diff.isNotEmpty()) {
+                                            colors.onTertiaryContainer
+                                        } else {
+                                            colors.onSurfaceVariant
+                                        },
                                         modifier = Modifier
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                            .padding(horizontal = 12.dp, vertical = 4.dp)
                                             .testTag("results_count_text"),
                                     )
                                 }
@@ -643,13 +673,12 @@ fun FollowerCheckerScreen(
                                 onValueChange = { searchQuery = it },
                                 placeholder = { Text(stringResource(R.string.search_compare_hint)) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Rounded.Search,
                                         contentDescription = stringResource(R.string.search_compare_label),
-                                        tint = TextMuted,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 },
                                 trailingIcon = {
@@ -661,21 +690,11 @@ fun FollowerCheckerScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.Close,
                                                 contentDescription = stringResource(R.string.cd_clear_search),
-                                                tint = TextMuted,
-                                                modifier = Modifier.size(18.dp),
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         }
                                     }
                                 },
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = VioletLight,
-                                    unfocusedBorderColor = BorderSubtle,
-                                    focusedContainerColor = BgCanvas.copy(alpha = 0.7f),
-                                    unfocusedContainerColor = BgCanvas.copy(alpha = 0.7f),
-                                    focusedTextColor = TextPrimary,
-                                    unfocusedTextColor = TextPrimary,
-                                    cursorColor = VioletLight,
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("compare_search_input"),
@@ -705,11 +724,6 @@ fun FollowerCheckerScreen(
                         if (!diff.isNullOrEmpty()) {
                             Button(
                                 onClick = onOpenUnfollowBrowser,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = TextPrimary,
-                                ),
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -731,11 +745,6 @@ fun FollowerCheckerScreen(
                             val downloadCd = stringResource(R.string.cd_download)
                             OutlinedButton(
                                 onClick = { saveFileLauncher.launch(defaultExportFilename) },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, BorderMuted),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = TextBody,
-                                ),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -746,12 +755,12 @@ fun FollowerCheckerScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.action_download),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelLarge,
                                 )
                             }
                         }
@@ -766,7 +775,7 @@ fun FollowerCheckerScreen(
     if (showGuidesSheet) {
         GuidesSheet(
             onOpenUrl = openUrl,
-            onOpenExportShortcut = onOpenExportShortcut,
+            onOpenRequestExport = onOpenRequestExport,
             onDismiss = { showGuidesSheet = false },
         )
     }
@@ -809,45 +818,34 @@ fun FollowerCheckerScreen(
 }
 
 @Composable
-private fun QuickToolChip(
+private fun ToolAssistChip(
     label: String,
     icon: ImageVector,
-    highlighted: Boolean,
     testTag: String,
+    iconTint: Color = MaterialTheme.colorScheme.secondary,
     onClick: () -> Unit,
 ) {
-    Surface(
+    AssistChip(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (highlighted) VioletContainer else SurfaceHover,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (highlighted) VioletBorder.copy(alpha = 0.6f) else BorderSubtle,
-        ),
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .testTag(testTag),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (highlighted) VioletLight else TextMuted,
-                modifier = Modifier.size(16.dp),
-            )
+        label = {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (highlighted) VioletLight else TextBody,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag(testTag),
+    )
 }
 
 @Composable
@@ -855,16 +853,17 @@ private fun MetaStatPill(
     text: String,
     testTag: String,
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = SurfaceHover,
-        border = BorderStroke(1.dp, BorderSubtle),
+        shape = CircleShape,
+        color = colors.secondaryContainer,
+        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.testTag(testTag),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = TextMuted,
+            color = colors.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }

@@ -2,8 +2,8 @@ package com.insta.fellow.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -21,36 +20,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.insta.fellow.R
 import com.insta.fellow.ui.UploadSlotState
-import com.insta.fellow.ui.theme.BgCanvas
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.VioletBorder
-import com.insta.fellow.ui.theme.VioletContainer
-import com.insta.fellow.ui.theme.VioletLight
 
 @Composable
 fun FileUploadCard(
@@ -61,144 +48,134 @@ fun FileUploadCard(
     cardTestTag: String,
     clearTestTag: String,
     modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    accentContainer: Color = MaterialTheme.colorScheme.primaryContainer,
+    onAccentContainer: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            state.isLoaded -> accentContainer.copy(alpha = 0.72f)
+            state.error != null -> colors.errorContainer.copy(alpha = 0.45f)
+            else -> accentContainer.copy(alpha = 0.24f)
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "upload_container",
+    )
     val borderColor by animateColorAsState(
         targetValue = when {
-            state.isLoaded -> VioletBorder
-            state.error != null -> MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
-            else -> BorderMuted
+            state.isLoaded -> accentColor
+            state.error != null -> colors.error
+            else -> accentColor.copy(alpha = 0.35f)
         },
-        animationSpec = tween(durationMillis = 220),
-        label = "upload_card_border",
-    )
-
-    val backgroundColor by animateColorAsState(
-        targetValue = if (state.isLoaded) VioletContainer else BgCanvas.copy(alpha = 0.6f),
-        animationSpec = tween(durationMillis = 220),
-        label = "upload_card_bg",
+        animationSpec = tween(durationMillis = 200),
+        label = "upload_border",
     )
 
     val cardCd = stringResource(R.string.cd_upload_file, label)
     val clearCd = stringResource(R.string.cd_clear_file, label)
     val uploadHint = stringResource(R.string.upload_hint)
-    val cornerDp = 16.dp
-    val shape = RoundedCornerShape(cornerDp)
 
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(backgroundColor)
-                .drawBehind {
-                    val strokeWidth = if (state.isLoaded) 1.5.dp.toPx() else 1.35.dp.toPx()
-                    val cornerRadius = cornerDp.toPx()
-                    drawRoundRect(
-                        color = borderColor,
-                        cornerRadius = CornerRadius(cornerRadius, cornerRadius),
-                        style = Stroke(
-                            width = strokeWidth,
-                            pathEffect = if (state.isLoaded) {
-                                null
-                            } else {
-                                PathEffect.dashPathEffect(
-                                    floatArrayOf(6.dp.toPx(), 5.dp.toPx()),
-                                    0f,
-                                )
-                            },
-                        ),
-                    )
-                },
-        ) {
-            Column(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedCard(
+                onClick = onUploadClick,
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.outlinedCardColors(containerColor = containerColor),
+                border = BorderStroke(
+                    width = if (state.isLoaded) 1.5.dp else 1.dp,
+                    color = borderColor,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 132.dp)
-                    .clickable(
-                        role = Role.Button,
-                        onClick = onUploadClick,
-                    )
+                    .heightIn(min = 136.dp)
                     .semantics { contentDescription = cardCd }
-                    .testTag(cardTestTag)
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    .testTag(cardTestTag),
             ) {
-                Box(
+                Column(
                     modifier = Modifier
-                        .size(40.dp)
-                        .background(
-                            color = if (state.isLoaded) VioletContainer else SurfaceHover,
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .heightIn(min = 136.dp)
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                    when {
-                        state.isLoading -> {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = VioletLight,
-                            )
-                        }
-                        state.isLoaded -> {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = VioletLight,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        else -> {
-                            Icon(
-                                imageVector = Icons.Rounded.UploadFile,
-                                contentDescription = null,
-                                tint = TextMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
-                    textAlign = TextAlign.Center,
-                )
-
-                val count = state.usernames?.size
-                if (state.isLoaded && count != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = VioletContainer,
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(
+                                color = accentContainer,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = if (count == 1) {
-                                stringResource(R.string.account_count_one)
-                            } else {
-                                stringResource(R.string.account_count_many, count)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = VioletLight,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
+                        when {
+                            state.isLoading -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = accentColor,
+                                )
+                            }
+                            state.isLoaded -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = onAccentContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.UploadFile,
+                                    contentDescription = null,
+                                    tint = onAccentContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                     }
-                }
 
-                Text(
-                    text = state.displayName ?: uploadHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (state.isLoaded) TextMuted else TextDim,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    val count = state.usernames?.size
+                    if (state.isLoaded && count != null) {
+                        Surface(
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = accentColor,
+                        ) {
+                            Text(
+                                text = if (count == 1) {
+                                    stringResource(R.string.account_count_one)
+                                } else {
+                                    stringResource(R.string.account_count_many, count)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = state.displayName ?: uploadHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
 
             if (state.isLoaded) {
@@ -211,7 +188,7 @@ fun FileUploadCard(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = clearCd,
-                        tint = TextMuted,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -222,7 +199,7 @@ fun FileUploadCard(
             Text(
                 text = state.error,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = colors.error,
                 textAlign = TextAlign.Center,
             )
         }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,16 +21,17 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -48,18 +48,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextFaint
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +60,7 @@ fun ExceptionListSheet(
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var inputText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
@@ -85,8 +76,8 @@ fun ExceptionListSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceCard,
-        contentColor = TextPrimary,
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -102,7 +93,7 @@ fun ExceptionListSheet(
                 Text(
                     text = stringResource(R.string.exception_list_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = TextPrimary,
+                    color = colors.onSurface,
                 )
 
                 if (usernames.isNotEmpty()) {
@@ -115,14 +106,12 @@ fun ExceptionListSheet(
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
                             contentDescription = null,
-                            tint = TextMuted,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_clear_saved),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -132,7 +121,7 @@ fun ExceptionListSheet(
             Text(
                 text = stringResource(R.string.exception_list_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                color = colors.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -152,18 +141,9 @@ fun ExceptionListSheet(
                     placeholder = { Text(stringResource(R.string.exception_input_hint)) },
                     singleLine = true,
                     isError = inputError != null,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitInput() }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = VioletLight,
-                        unfocusedBorderColor = BorderMuted,
-                        focusedLabelColor = VioletLight,
-                        unfocusedLabelColor = TextMuted,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        cursorColor = VioletLight,
-                    ),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("exception_input"),
@@ -171,11 +151,6 @@ fun ExceptionListSheet(
 
                 Button(
                     onClick = submitInput,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = TextPrimary,
-                    ),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                     modifier = Modifier
                         .padding(top = 6.dp)
@@ -194,7 +169,7 @@ fun ExceptionListSheet(
                 Text(
                     text = inputError.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    color = colors.error,
                     modifier = Modifier.testTag("exception_input_error"),
                 )
             }
@@ -212,21 +187,21 @@ fun ExceptionListSheet(
                     Icon(
                         imageVector = Icons.Outlined.Shield,
                         contentDescription = null,
-                        tint = TextDim,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(32.dp),
                     )
                     Text(
                         text = stringResource(R.string.exception_list_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextFaint,
+                        color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }
             } else {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                OutlinedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLowest),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
                 ) {
                     LazyColumn(
                         modifier = Modifier
@@ -239,45 +214,43 @@ fun ExceptionListSheet(
                             key = { index, username -> "$index-${username.lowercase()}" },
                         ) { index, username ->
                             val removeCd = stringResource(R.string.cd_remove_exception, username)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .padding(start = 14.dp, end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Shield,
-                                    contentDescription = null,
-                                    tint = VioletLight,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "@$username",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = AppMonoFontFamily,
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = { onRemoveAccount(username) },
-                                    modifier = Modifier.testTag("remove_exception_button_$index"),
-                                ) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = colors.surfaceContainerLowest),
+                                leadingContent = {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = removeCd,
-                                        tint = TextMuted,
+                                        imageVector = Icons.Outlined.Shield,
+                                        contentDescription = null,
+                                        tint = colors.primary,
                                         modifier = Modifier.size(18.dp),
                                     )
-                                }
-                            }
+                                },
+                                headlineContent = {
+                                    Text(
+                                        text = "@$username",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = AppMonoFontFamily,
+                                        ),
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = { onRemoveAccount(username) },
+                                        modifier = Modifier.testTag("remove_exception_button_$index"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = removeCd,
+                                            tint = colors.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                },
+                            )
                             if (index < usernames.lastIndex) {
-                                HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                                HorizontalDivider(color = colors.outlineVariant)
                             }
                         }
                     }

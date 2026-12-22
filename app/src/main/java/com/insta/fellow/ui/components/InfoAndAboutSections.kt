@@ -1,7 +1,6 @@
 package com.insta.fellow.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,13 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -37,26 +35,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextBody
-import com.insta.fellow.ui.theme.TextFaint
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
 
 @Composable
 fun HowToUseSection(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     val downloadUrl = stringResource(R.string.url_ig_download)
     val helpUrl = stringResource(R.string.url_ig_help)
     val tutorialUrl = stringResource(R.string.url_tutorial)
 
     val linkStyle = TextLinkStyles(
         style = SpanStyle(
-            color = VioletLight,
+            color = colors.primary,
             textDecoration = TextDecoration.Underline,
         ),
     )
@@ -64,11 +56,12 @@ fun HowToUseSection(
     val monoStyle = SpanStyle(
         fontFamily = AppMonoFontFamily,
         fontSize = 12.sp,
-        color = TextSecondary,
+        color = colors.onSurface,
     )
 
     val highlightStyle = SpanStyle(
-        color = TextSecondary,
+        color = colors.onSurface,
+        fontWeight = FontWeight.Medium,
     )
 
     val step1 = buildAnnotatedString {
@@ -129,16 +122,16 @@ fun HowToUseSection(
     ) {
         Text(
             text = stringResource(R.string.how_to_use_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = TextPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             InstructionStep(number = 1, text = step1)
             InstructionStep(number = 2, text = step2)
@@ -146,22 +139,17 @@ fun HowToUseSection(
             InstructionStep(number = 4, text = step4)
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Box(
+        FilledTonalButton(
+            onClick = { onOpenUrl(tutorialUrl) },
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
                 .heightIn(min = 48.dp)
-                .clickable { onOpenUrl(tutorialUrl) }
-                .padding(horizontal = 12.dp, vertical = 12.dp)
                 .testTag("tutorial_link_button"),
-            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = stringResource(R.string.tutorial_link_label),
-                style = MaterialTheme.typography.bodyMedium,
-                color = VioletLight,
-                textDecoration = TextDecoration.Underline,
+                style = MaterialTheme.typography.labelLarge,
             )
         }
     }
@@ -172,6 +160,7 @@ private fun InstructionStep(
     number: Int,
     text: AnnotatedString,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -180,23 +169,22 @@ private fun InstructionStep(
         Box(
             modifier = Modifier
                 .padding(top = 2.dp)
-                .size(22.dp)
-                .background(SurfaceHover, CircleShape),
+                .size(24.dp)
+                .background(colors.secondaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = number.toString(),
-                style = MaterialTheme.typography.labelMedium.copy(
+                style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
                 ),
-                color = TextMuted,
+                color = colors.onSecondaryContainer,
             )
         }
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextBody,
+            color = colors.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
     }
@@ -204,32 +192,33 @@ private fun InstructionStep(
 
 @Composable
 fun AboutSection(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = stringResource(R.string.about_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.about_privacy),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextMuted,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
+            text = stringResource(R.string.about_privacy),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
             text = stringResource(R.string.about_deactivated_note),
             style = MaterialTheme.typography.bodyMedium,
-            color = TextMuted,
+            color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
@@ -240,7 +229,7 @@ fun FooterSection(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.footer_disclaimer),
         style = MaterialTheme.typography.bodySmall,
-        color = TextFaint,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = modifier
             .fillMaxWidth()

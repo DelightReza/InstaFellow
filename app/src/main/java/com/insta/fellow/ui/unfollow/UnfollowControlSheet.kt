@@ -37,7 +37,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,18 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BorderMuted
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.ErrorRed
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextBody
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
-import com.insta.fellow.ui.theme.VioletPrimary
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowUiState
@@ -80,12 +67,13 @@ fun UnfollowControlSheet(
     onCooldownChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = SurfaceCard,
-        tonalElevation = 4.dp,
-        border = BorderStroke(1.dp, BorderSubtle),
-        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+        color = colors.surfaceContainerLow,
+        tonalElevation = 3.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -166,6 +154,7 @@ private fun LoginRequiredContent(
     onOpenLog: () -> Unit,
     logCount: Int,
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -173,14 +162,14 @@ private fun LoginRequiredContent(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .background(SurfaceHover, CircleShape),
+                    .size(36.dp)
+                    .background(colors.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Lock,
                     contentDescription = null,
-                    tint = VioletLight,
+                    tint = colors.onPrimaryContainer,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -188,12 +177,12 @@ private fun LoginRequiredContent(
                 Text(
                     text = stringResource(R.string.login_prompt_title),
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
+                    color = colors.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.login_prompt_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    color = colors.onSurfaceVariant,
                 )
             }
         }
@@ -205,7 +194,6 @@ private fun LoginRequiredContent(
             Button(
                 onClick = {},
                 enabled = false,
-                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -231,6 +219,7 @@ private fun ReadyContent(
     onOpenLog: () -> Unit,
     onCooldownChanged: (Int) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val range = UnfollowConfig.cooldownRangeSec(state.cooldownBaseSeconds)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -243,12 +232,12 @@ private fun ReadyContent(
                     range.last,
                 ),
                 style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary,
+                color = colors.onSurface,
             )
             Text(
                 text = stringResource(R.string.msg_webview_note),
                 style = MaterialTheme.typography.bodySmall,
-                color = TextDim,
+                color = colors.onSurfaceVariant,
             )
         }
         CooldownSliderSection(
@@ -263,11 +252,6 @@ private fun ReadyContent(
             Button(
                 onClick = onStart,
                 enabled = state.remainingQueue.isNotEmpty(),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = VioletPrimary,
-                    contentColor = TextPrimary,
-                ),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -299,6 +283,7 @@ private fun ActiveQueueContent(
     onOpenLog: () -> Unit,
     onCooldownChanged: (Int) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val target = state.currentUsername ?: ""
     val stepLabel = when (state.step) {
         UnfollowStep.OPENING_INSTAGRAM -> stringResource(R.string.step_opening_instagram)
@@ -327,13 +312,16 @@ private fun ActiveQueueContent(
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = VioletLight,
                 )
             } else {
                 Icon(
                     imageVector = Icons.Rounded.Pause,
                     contentDescription = null,
-                    tint = if (state.step == UnfollowStep.WAITING_COOLDOWN) VioletLight else TextMuted,
+                    tint = if (state.step == UnfollowStep.WAITING_COOLDOWN) {
+                        colors.primary
+                    } else {
+                        colors.onSurfaceVariant
+                    },
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -342,7 +330,7 @@ private fun ActiveQueueContent(
                 Text(
                     text = stepLabel,
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -353,7 +341,7 @@ private fun ActiveQueueContent(
                             fontFamily = AppMonoFontFamily,
                             fontSize = 12.sp,
                         ),
-                        color = VioletLight,
+                        color = colors.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -371,9 +359,7 @@ private fun ActiveQueueContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = VioletPrimary,
-                trackColor = SurfaceHover,
+                    .clip(CircleShape),
             )
         }
 
@@ -386,7 +372,7 @@ private fun ActiveQueueContent(
                 state.remainingQueue.size,
             ),
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMonoFontFamily),
-            color = TextMuted,
+            color = colors.onSurfaceVariant,
         )
 
         if (!state.isRunning) {
@@ -403,9 +389,6 @@ private fun ActiveQueueContent(
             if (state.isRunning) {
                 OutlinedButton(
                     onClick = onPause,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, BorderMuted),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextBody),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -419,11 +402,6 @@ private fun ActiveQueueContent(
             } else {
                 Button(
                     onClick = onResume,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = VioletPrimary,
-                        contentColor = TextPrimary,
-                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -439,9 +417,6 @@ private fun ActiveQueueContent(
             OutlinedButton(
                 onClick = onSkip,
                 enabled = state.currentUsername != null,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, BorderMuted),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TextMuted),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -454,9 +429,8 @@ private fun ActiveQueueContent(
 
             OutlinedButton(
                 onClick = onStop,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -477,6 +451,7 @@ private fun BlockedContent(
     onStop: () -> Unit,
     onOpenLog: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -485,7 +460,7 @@ private fun BlockedContent(
             Icon(
                 imageVector = Icons.Rounded.WarningAmber,
                 contentDescription = null,
-                tint = ErrorRed,
+                tint = colors.error,
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .size(20.dp),
@@ -494,12 +469,12 @@ private fun BlockedContent(
                 Text(
                     text = stringResource(R.string.step_action_blocked),
                     style = MaterialTheme.typography.titleSmall,
-                    color = ErrorRed,
+                    color = colors.error,
                 )
                 Text(
                     text = state.statusDetail ?: stringResource(R.string.action_blocked_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    color = colors.onSurfaceVariant,
                 )
             }
         }
@@ -509,8 +484,6 @@ private fun BlockedContent(
         ) {
             Button(
                 onClick = onResume,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -520,11 +493,9 @@ private fun BlockedContent(
             }
             OutlinedButton(
                 onClick = onStop,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, BorderMuted),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge, color = TextBody)
+                Text(stringResource(R.string.action_stop), style = MaterialTheme.typography.labelLarge)
             }
             LogChipButton(count = state.activityLog.size, onClick = onOpenLog)
         }
@@ -539,6 +510,7 @@ private fun SummaryBannerContent(
     onOpenLog: () -> Unit,
     logCount: Int,
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -547,7 +519,7 @@ private fun SummaryBannerContent(
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
                 contentDescription = null,
-                tint = VioletLight,
+                tint = colors.primary,
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .size(20.dp),
@@ -556,12 +528,12 @@ private fun SummaryBannerContent(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
+                    color = colors.onSurface,
                 )
                 Text(
                     text = body,
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    color = colors.onSurfaceVariant,
                 )
             }
         }
@@ -571,8 +543,6 @@ private fun SummaryBannerContent(
         ) {
             Button(
                 onClick = onDone,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -590,9 +560,9 @@ private fun LogChipButton(
     count: Int,
     onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     TextButton(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
         modifier = Modifier
             .heightIn(min = 48.dp)
             .testTag("open_activity_log_button"),
@@ -600,7 +570,7 @@ private fun LogChipButton(
         Icon(
             imageVector = Icons.Rounded.History,
             contentDescription = stringResource(R.string.activity_log_title),
-            tint = TextMuted,
+            tint = colors.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
         if (count > 0) {
@@ -608,7 +578,7 @@ private fun LogChipButton(
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
-                color = VioletLight,
+                color = colors.primary,
             )
         }
     }
@@ -619,6 +589,7 @@ private fun CooldownSliderSection(
     baseSeconds: Int,
     onValueChange: (Int) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val range = UnfollowConfig.cooldownRangeSec(baseSeconds)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
@@ -629,7 +600,7 @@ private fun CooldownSliderSection(
                 range.last,
             ),
             style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
-            color = VioletLight,
+            color = colors.primary,
             modifier = Modifier.testTag("cooldown_slider_label"),
         )
         Slider(
@@ -637,13 +608,6 @@ private fun CooldownSliderSection(
             onValueChange = { onValueChange(kotlin.math.round(it).toInt()) },
             valueRange = UnfollowConfig.COOLDOWN_BASE_MIN_SEC.toFloat()..UnfollowConfig.COOLDOWN_BASE_MAX_SEC.toFloat(),
             steps = (UnfollowConfig.COOLDOWN_BASE_MAX_SEC - UnfollowConfig.COOLDOWN_BASE_MIN_SEC) - 1,
-            colors = SliderDefaults.colors(
-                thumbColor = VioletLight,
-                activeTrackColor = VioletPrimary,
-                inactiveTrackColor = SurfaceHover,
-                activeTickColor = VioletLight.copy(alpha = 0.4f),
-                inactiveTickColor = BorderSubtle,
-            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

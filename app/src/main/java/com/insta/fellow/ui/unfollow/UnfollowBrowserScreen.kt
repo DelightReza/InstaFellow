@@ -22,9 +22,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -36,18 +34,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -56,6 +51,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,24 +87,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.layout.requiredSize
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.insta.fellow.R
 import com.insta.fellow.debug.DebugLogger
 import com.insta.fellow.debug.DebugTag
 import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BgCanvas
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.ErrorRed
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.SurfaceHover
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
-import com.insta.fellow.ui.theme.VioletPrimary
 import com.insta.fellow.unfollow.InstagramAuthHelper
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
@@ -122,7 +107,7 @@ fun UnfollowBrowserScreen(
     viewModel: UnfollowViewModel,
     queue: List<String>,
     standaloneWebMode: Boolean,
-    exportShortcutMode: Boolean = false,
+    requestExportMode: Boolean = false,
     isInPipMode: Boolean = false,
     canEnterPip: Boolean = false,
     onEnterPip: () -> Unit = {},
@@ -134,6 +119,7 @@ fun UnfollowBrowserScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val colors = MaterialTheme.colorScheme
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -160,9 +146,6 @@ fun UnfollowBrowserScreen(
     var showDebugSheet by remember { mutableStateOf(false) }
     var showQueuePanel by remember(standaloneWebMode, queue.isNotEmpty()) {
         mutableStateOf(!standaloneWebMode && queue.isNotEmpty())
-    }
-    var showExportGuide by remember(exportShortcutMode) {
-        mutableStateOf(exportShortcutMode)
     }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var normalWebWidthPx by remember { mutableIntStateOf(0) }
@@ -215,10 +198,8 @@ fun UnfollowBrowserScreen(
     }
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgCanvas),
-        containerColor = BgCanvas,
+        modifier = Modifier.fillMaxSize(),
+        containerColor = colors.background,
         contentWindowInsets = if (isInPipMode) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
         snackbarHost = {
             if (!isInPipMode) {
@@ -253,12 +234,6 @@ fun UnfollowBrowserScreen(
                     onLogoutClick = { showLogoutDialog = true },
                     onDebugHoldTriggered = { showDebugSheet = true },
                 )
-
-                if (showExportGuide) {
-                    ExportGuideBanner(
-                        onDismiss = { showExportGuide = false },
-                    )
-                }
             }
 
             // Embedded Chrome-configured Instagram WebView (kept inside a stable Box so PiP never recreates it).
@@ -325,162 +300,161 @@ fun UnfollowBrowserScreen(
                         }
                     },
                     factory = { ctx ->
-                    val chromeUserAgent = InstagramAuthHelper.getDeviceChromeUserAgent(ctx)
-                    DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
+                        val chromeUserAgent = InstagramAuthHelper.getDeviceChromeUserAgent(ctx)
+                        DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
 
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            @Suppress("DEPRECATION")
-                            databaseEnabled = true
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            setSupportZoom(true)
-                            setSupportMultipleWindows(false)
-                            javaScriptCanOpenWindowsAutomatically = true
-                            mediaPlaybackRequiresUserGesture = false
-                            allowFileAccess = false
-                            allowContentAccess = false
-                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            cacheMode = WebSettings.LOAD_DEFAULT
-                            userAgentString = chromeUserAgent
-                        }
-
-                        val cookieManager = CookieManager.getInstance()
-                        cookieManager.setAcceptCookie(true)
-                        cookieManager.setAcceptThirdPartyCookies(this, true)
-
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                viewModel.onProgressChanged(newProgress)
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                @Suppress("DEPRECATION")
+                                databaseEnabled = true
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                                builtInZoomControls = true
+                                displayZoomControls = false
+                                setSupportZoom(true)
+                                setSupportMultipleWindows(false)
+                                javaScriptCanOpenWindowsAutomatically = true
+                                mediaPlaybackRequiresUserGesture = false
+                                allowFileAccess = false
+                                allowContentAccess = false
+                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                                userAgentString = chromeUserAgent
                             }
 
-                            override fun onReceivedTitle(view: WebView?, title: String?) {
-                                viewModel.onPageTitleChanged(title.orEmpty())
+                            val cookieManager = CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
+
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    viewModel.onProgressChanged(newProgress)
+                                }
+
+                                override fun onReceivedTitle(view: WebView?, title: String?) {
+                                    viewModel.onPageTitleChanged(title.orEmpty())
+                                }
+
+                                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                    val msg = consoleMessage ?: return false
+                                    val text = msg.message().orEmpty()
+                                    if ((msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
+                                            msg.messageLevel() == ConsoleMessage.MessageLevel.WARNING) &&
+                                        !DebugLogger.isHarmlessBrowserNoise(text)
+                                    ) {
+                                        DebugLogger.log(
+                                            DebugTag.JS,
+                                            "${msg.messageLevel().name}: $text",
+                                        )
+                                    }
+                                    return true
+                                }
                             }
 
-                            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                                val msg = consoleMessage ?: return false
-                                val text = msg.message().orEmpty()
-                                if ((msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
-                                        msg.messageLevel() == ConsoleMessage.MessageLevel.WARNING) &&
-                                    !DebugLogger.isHarmlessBrowserNoise(text)
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): Boolean {
+                                    val targetUrl = request?.url?.toString() ?: return true
+                                    return if (InstagramAuthHelper.isAllowedUrl(targetUrl)) {
+                                        false
+                                    } else {
+                                        viewModel.emitBlockedUrlMessage(targetUrl)
+                                        true
+                                    }
+                                }
+
+                                override fun onPageStarted(
+                                    view: WebView?,
+                                    url: String?,
+                                    favicon: Bitmap?,
                                 ) {
-                                    DebugLogger.log(
-                                        DebugTag.JS,
-                                        "${msg.messageLevel().name}: $text",
-                                    )
+                                    CookieManager.getInstance().flush()
+                                    if (!url.isNullOrBlank()) {
+                                        viewModel.onPageStarted(url)
+                                    }
                                 }
-                                return true
+
+                                override fun doUpdateVisitedHistory(
+                                    view: WebView?,
+                                    url: String?,
+                                    isReload: Boolean,
+                                ) {
+                                    CookieManager.getInstance().flush()
+                                    if (!url.isNullOrBlank()) {
+                                        viewModel.onVisitedHistoryUpdated(url)
+                                    }
+                                }
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    CookieManager.getInstance().flush()
+                                    if (!url.isNullOrBlank()) {
+                                        viewModel.onPageFinished(url)
+                                    }
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    error: WebResourceError?,
+                                ) {
+                                    if (request?.isForMainFrame == true) {
+                                        DebugLogger.log(
+                                            DebugTag.ERROR,
+                                            "WebView main-frame error ${error?.errorCode}: ${error?.description} (${request.url})",
+                                        )
+                                    }
+                                }
+
+                                override fun onReceivedHttpError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    errorResponse: WebResourceResponse?,
+                                ) {
+                                    if (request?.isForMainFrame == true) {
+                                        DebugLogger.log(
+                                            DebugTag.ERROR,
+                                            "HTTP ${errorResponse?.statusCode} on ${request.url}",
+                                        )
+                                    }
+                                }
+
+                                override fun onReceivedSslError(
+                                    view: WebView?,
+                                    handler: SslErrorHandler?,
+                                    error: SslError?,
+                                ) {
+                                    // Never bypass TLS certificate errors on login pages
+                                    handler?.cancel()
+                                    viewModel.emitSslErrorMessage("primaryError=${error?.primaryError}, url=${error?.url}")
+                                }
                             }
+
+                            viewModel.attachWebView(this, onRemoveAccountFromDiff, onMarkDisabledAccount)
+                            webViewInstance = this
+
+                            val initialUrl = if (requestExportMode &&
+                                InstagramAuthHelper.isAllowedUrl(UnfollowConfig.INSTAGRAM_EXPORT_URL)
+                            ) {
+                                UnfollowConfig.INSTAGRAM_EXPORT_URL
+                            } else {
+                                UnfollowConfig.INSTAGRAM_HOME_URL
+                            }
+                            DebugLogger.log(
+                                DebugTag.WEB,
+                                "Initial load: $initialUrl (standalone=$standaloneWebMode, requestExport=$requestExportMode)",
+                            )
+                            loadUrl(initialUrl)
                         }
-
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                            ): Boolean {
-                                val targetUrl = request?.url?.toString() ?: return true
-                                return if (InstagramAuthHelper.isAllowedUrl(targetUrl)) {
-                                    false
-                                } else {
-                                    viewModel.emitBlockedUrlMessage(targetUrl)
-                                    true
-                                }
-                            }
-
-                            override fun onPageStarted(
-                                view: WebView?,
-                                url: String?,
-                                favicon: Bitmap?,
-                            ) {
-                                CookieManager.getInstance().flush()
-                                if (!url.isNullOrBlank()) {
-                                    viewModel.onPageStarted(url)
-                                }
-                            }
-
-                            override fun doUpdateVisitedHistory(
-                                view: WebView?,
-                                url: String?,
-                                isReload: Boolean,
-                            ) {
-                                CookieManager.getInstance().flush()
-                                if (!url.isNullOrBlank()) {
-                                    viewModel.onVisitedHistoryUpdated(url)
-                                }
-                            }
-
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                CookieManager.getInstance().flush()
-                                if (!url.isNullOrBlank()) {
-                                    viewModel.onPageFinished(url)
-                                }
-                            }
-
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: WebResourceError?,
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    DebugLogger.log(
-                                        DebugTag.ERROR,
-                                        "WebView main-frame error ${error?.errorCode}: ${error?.description} (${request.url})",
-                                    )
-                                }
-                            }
-
-                            override fun onReceivedHttpError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                errorResponse: WebResourceResponse?,
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    DebugLogger.log(
-                                        DebugTag.ERROR,
-                                        "HTTP ${errorResponse?.statusCode} on ${request.url}",
-                                    )
-                                }
-                            }
-
-                            override fun onReceivedSslError(
-                                view: WebView?,
-                                handler: SslErrorHandler?,
-                                error: SslError?,
-                            ) {
-                                // Never bypass TLS certificate errors on login pages
-                                handler?.cancel()
-                                viewModel.emitSslErrorMessage("primaryError=${error?.primaryError}, url=${error?.url}")
-                            }
-                        }
-
-                        viewModel.attachWebView(this, onRemoveAccountFromDiff, onMarkDisabledAccount)
-                        webViewInstance = this
-
-                        val initialUrl = if (exportShortcutMode &&
-                            InstagramAuthHelper.isAllowedUrl(UnfollowConfig.INSTAGRAM_EXPORT_URL)
-                        ) {
-                            UnfollowConfig.INSTAGRAM_EXPORT_URL
-                        } else {
-                            UnfollowConfig.INSTAGRAM_HOME_URL
-                        }
-                        DebugLogger.log(
-                            DebugTag.WEB,
-                            "Initial load: $initialUrl (standalone=$standaloneWebMode, exportShortcut=$exportShortcutMode)",
-                        )
-                        loadUrl(initialUrl)
-                    }
-                },
-            )
-
+                    },
+                )
             }
 
             if (isInPipMode) {
@@ -534,33 +508,23 @@ fun UnfollowBrowserScreen(
     if (!isInPipMode && showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = SurfaceCard,
-            title = {
-                Text(
-                    text = stringResource(R.string.dialog_logout_title),
-                    color = TextPrimary,
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.dialog_logout_body),
-                    color = TextMuted,
-                )
-            },
+            title = { Text(text = stringResource(R.string.dialog_logout_title)) },
+            text = { Text(text = stringResource(R.string.dialog_logout_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
                         viewModel.logout()
                     },
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
                     modifier = Modifier.testTag("confirm_logout_button"),
                 ) {
-                    Text(stringResource(R.string.action_logout), color = ErrorRed)
+                    Text(stringResource(R.string.action_logout))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextMuted)
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -569,19 +533,8 @@ fun UnfollowBrowserScreen(
     if (!isInPipMode && showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
-            containerColor = SurfaceCard,
-            title = {
-                Text(
-                    text = stringResource(R.string.dialog_leave_title),
-                    color = TextPrimary,
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.dialog_leave_body),
-                    color = TextMuted,
-                )
-            },
+            title = { Text(text = stringResource(R.string.dialog_leave_title)) },
+            text = { Text(text = stringResource(R.string.dialog_leave_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -589,14 +542,15 @@ fun UnfollowBrowserScreen(
                         viewModel.pauseQueue()
                         onNavigateBack()
                     },
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
                     modifier = Modifier.testTag("confirm_leave_button"),
                 ) {
-                    Text(stringResource(R.string.action_leave), color = ErrorRed)
+                    Text(stringResource(R.string.action_leave))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLeaveDialog = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextMuted)
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -626,11 +580,12 @@ private fun ChromeBrowserToolbar(
 ) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SurfaceCard),
+            .background(colors.surfaceContainer),
     ) {
         // Row 1: Close + Chrome-style address omnibox (hold 3s for debug logs) + Logout
         Row(
@@ -646,7 +601,7 @@ private fun ChromeBrowserToolbar(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.cd_close_browser),
-                    tint = TextSecondary,
+                    tint = colors.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -666,8 +621,8 @@ private fun ChromeBrowserToolbar(
                             holdJob.cancel()
                         }
                     },
-                shape = RoundedCornerShape(24.dp),
-                color = SurfaceHover,
+                shape = CircleShape,
+                color = colors.surfaceContainerHigh,
             ) {
                 Row(
                     modifier = Modifier
@@ -679,7 +634,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = stringResource(R.string.cd_secure_site),
-                        tint = VioletLight,
+                        tint = colors.primary,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
@@ -688,7 +643,7 @@ private fun ChromeBrowserToolbar(
                             fontFamily = AppMonoFontFamily,
                             fontSize = 12.sp,
                         ),
-                        color = TextSecondary,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -697,7 +652,7 @@ private fun ChromeBrowserToolbar(
                         modifier = Modifier
                             .size(8.dp)
                             .background(
-                                color = if (isLoggedIn) VioletLight else TextDim,
+                                color = if (isLoggedIn) colors.tertiary else colors.outline,
                                 shape = CircleShape,
                             ),
                     )
@@ -712,7 +667,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Logout,
                         contentDescription = stringResource(R.string.cd_browser_logout),
-                        tint = TextMuted,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -736,7 +691,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.cd_browser_back),
-                        tint = if (canGoBack) TextSecondary else TextDim.copy(alpha = 0.4f),
+                        tint = if (canGoBack) colors.onSurface else colors.onSurface.copy(alpha = 0.32f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -748,7 +703,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = stringResource(R.string.cd_browser_forward),
-                        tint = if (canGoForward) TextSecondary else TextDim.copy(alpha = 0.4f),
+                        tint = if (canGoForward) colors.onSurface else colors.onSurface.copy(alpha = 0.32f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -759,7 +714,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.Rounded.Home,
                         contentDescription = stringResource(R.string.cd_browser_home),
-                        tint = TextMuted,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -770,7 +725,7 @@ private fun ChromeBrowserToolbar(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.cd_browser_reload),
-                        tint = TextMuted,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -786,7 +741,7 @@ private fun ChromeBrowserToolbar(
                             Icon(
                                 imageVector = Icons.Rounded.PictureInPictureAlt,
                                 contentDescription = stringResource(R.string.cd_enter_pip),
-                                tint = VioletLight,
+                                tint = colors.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -802,7 +757,6 @@ private fun ChromeBrowserToolbar(
                                 stringResource(R.string.action_show_queue)
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = VioletLight,
                         )
                         Icon(
                             imageVector = if (showQueuePanel) {
@@ -811,7 +765,6 @@ private fun ChromeBrowserToolbar(
                                 Icons.Rounded.ExpandLess
                             },
                             contentDescription = null,
-                            tint = VioletLight,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -824,7 +777,7 @@ private fun ChromeBrowserToolbar(
                         stringResource(R.string.status_login_short)
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isLoggedIn) VioletLight else TextDim,
+                    color = if (isLoggedIn) colors.tertiary else colors.onSurfaceVariant,
                     modifier = Modifier.padding(end = 14.dp),
                 )
             }
@@ -836,11 +789,9 @@ private fun ChromeBrowserToolbar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp),
-                color = VioletPrimary,
-                trackColor = BorderSubtle,
             )
         } else {
-            HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+            HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
         }
     }
 }
@@ -856,10 +807,11 @@ private fun CompactPipStatusPill(
     isPaused: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = SurfaceCard.copy(alpha = 0.92f),
+        shape = MaterialTheme.shapes.small,
+        color = colors.surfaceContainer.copy(alpha = 0.94f),
     ) {
         Column(
             modifier = Modifier
@@ -880,7 +832,7 @@ private fun CompactPipStatusPill(
                     fontFamily = AppMonoFontFamily,
                     fontSize = 10.sp,
                 ),
-                color = VioletLight,
+                color = colors.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -890,112 +842,10 @@ private fun CompactPipStatusPill(
                     fontFamily = AppMonoFontFamily,
                     fontSize = 9.sp,
                 ),
-                color = TextMuted,
+                color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun ExportGuideBanner(
-    onDismiss: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(true) }
-    var checked1 by remember { mutableStateOf(false) }
-    var checked2 by remember { mutableStateOf(false) }
-    var checked3 by remember { mutableStateOf(false) }
-    var checked4 by remember { mutableStateOf(false) }
-
-    val steps = listOf(
-        Triple(R.string.export_guide_step_1, checked1) { checked1 = !checked1 },
-        Triple(R.string.export_guide_step_2, checked2) { checked2 = !checked2 },
-        Triple(R.string.export_guide_step_3, checked3) { checked3 = !checked3 },
-        Triple(R.string.export_guide_step_4, checked4) { checked4 = !checked4 },
-    )
-
-    Surface(
-        color = SurfaceCard,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("export_guide_banner"),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.export_guide_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = VioletLight,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.testTag("toggle_export_guide_button"),
-                ) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = stringResource(R.string.cd_toggle_export_guide),
-                        tint = TextMuted,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("dismiss_export_guide_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.cd_dismiss_export_guide),
-                        tint = TextMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            if (expanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 6.dp, end = 14.dp, bottom = 10.dp),
-                ) {
-                    steps.forEachIndexed { index, (labelRes, checked, onToggle) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable(onClick = onToggle)
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                                .testTag("export_guide_step_${index + 1}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (checked) {
-                                    Icons.Rounded.CheckBox
-                                } else {
-                                    Icons.Rounded.CheckBoxOutlineBlank
-                                },
-                                contentDescription = null,
-                                tint = if (checked) VioletLight else TextDim,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (checked) TextDim else TextSecondary,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
-            HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
         }
     }
 }

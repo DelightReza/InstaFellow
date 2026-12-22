@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -21,8 +20,11 @@ import androidx.compose.material.icons.rounded.GroupOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,16 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BgCanvas
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.TextDim
-import com.insta.fellow.ui.theme.TextFaint
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
 
 @Composable
 fun OutputBox(
@@ -56,22 +50,23 @@ fun OutputBox(
     emptyMessage: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     val hasResults = !usernames.isNullOrEmpty()
 
-    Surface(
+    OutlinedCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("results_output_box"),
-        shape = RoundedCornerShape(14.dp),
-        color = BgCanvas.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, BorderSubtle),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLowest),
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         if (hasResults) {
             val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 310.dp)
+                    .heightIn(max = 320.dp)
                     .verticalScroll(scrollState),
             ) {
                 usernames.forEachIndexed { index, username ->
@@ -85,75 +80,72 @@ fun OutputBox(
                     val exceptionCd = stringResource(R.string.cd_add_exception, username)
                     val removeCd = stringResource(R.string.cd_remove_username, username)
 
-                    Row(
+                    ListItem(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .clickable { onOpenProfile(username) }
+                            .semantics { contentDescription = openProfileCd }
                             .testTag("result_row_$index"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "@$username",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = AppMonoFontFamily,
-                                fontSize = 13.5.sp,
-                            ),
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onOpenProfile(username) }
-                                .semantics { contentDescription = openProfileCd }
-                                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                        )
-
-                        IconButton(
-                            onClick = { onCopyUsername(username) },
-                            modifier = Modifier.testTag("copy_button_$index"),
-                        ) {
-                            Icon(
-                                imageVector = if (isCopied) {
-                                    Icons.Rounded.Check
-                                } else {
-                                    Icons.Outlined.ContentCopy
-                                },
-                                contentDescription = copyCd,
-                                tint = if (isCopied) VioletLight else TextDim,
-                                modifier = Modifier.size(18.dp),
+                        colors = ListItemDefaults.colors(
+                            containerColor = colors.surfaceContainerLowest,
+                        ),
+                        headlineContent = {
+                            Text(
+                                text = "@$username",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = AppMonoFontFamily,
+                                ),
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        }
+                        },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { onCopyUsername(username) },
+                                    modifier = Modifier.testTag("copy_button_$index"),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCopied) {
+                                            Icons.Rounded.Check
+                                        } else {
+                                            Icons.Outlined.ContentCopy
+                                        },
+                                        contentDescription = copyCd,
+                                        tint = if (isCopied) colors.primary else colors.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
 
-                        IconButton(
-                            onClick = { onAddException(username) },
-                            modifier = Modifier.testTag("exception_button_$index"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = exceptionCd,
-                                tint = TextDim,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                                IconButton(
+                                    onClick = { onAddException(username) },
+                                    modifier = Modifier.testTag("exception_button_$index"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Shield,
+                                        contentDescription = exceptionCd,
+                                        tint = colors.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
 
-                        IconButton(
-                            onClick = { onRemoveAccount(index) },
-                            modifier = Modifier.testTag("remove_button_$index"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = removeCd,
-                                tint = TextDim,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
+                                IconButton(
+                                    onClick = { onRemoveAccount(index) },
+                                    modifier = Modifier.testTag("remove_button_$index"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = removeCd,
+                                        tint = colors.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        },
+                    )
 
                     if (index < usernames.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = BorderSubtle,
-                        )
+                        HorizontalDivider(color = colors.outlineVariant)
                     }
                 }
             }
@@ -161,20 +153,20 @@ fun OutputBox(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.GroupOff,
                     contentDescription = null,
-                    tint = TextDim,
+                    tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(28.dp),
                 )
                 Text(
                     text = emptyMessage ?: stringResource(R.string.results_empty_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (emptyMessage != null) TextMuted else TextFaint,
+                    color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }

@@ -3,12 +3,11 @@ package com.insta.fellow
 import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import androidx.annotation.RequiresApi
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -39,10 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         setContent {
             FollowerCheckerTheme {
                 val checkerViewModel: FollowerCheckerViewModel = viewModel()
@@ -53,7 +49,7 @@ class MainActivity : ComponentActivity() {
 
                 var destination by rememberSaveable { mutableStateOf(AppDestination.CHECKER) }
                 var standaloneWebMode by rememberSaveable { mutableStateOf(false) }
-                var exportShortcutMode by rememberSaveable { mutableStateOf(false) }
+                var requestExportMode by rememberSaveable { mutableStateOf(false) }
 
                 val pipSupported = canEnterPip()
                 val autoPip = destination == AppDestination.UNFOLLOW_BROWSER && unfollowState.isRunning
@@ -85,19 +81,19 @@ class MainActivity : ComponentActivity() {
                             activityLog = unfollowState.activityLog,
                             onOpenUnfollowBrowser = {
                                 standaloneWebMode = false
-                                exportShortcutMode = false
+                                requestExportMode = false
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
                             onOpenWebBrowser = {
                                 standaloneWebMode = true
-                                exportShortcutMode = false
+                                requestExportMode = false
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
-                            onOpenExportShortcut = {
+                            onOpenRequestExport = {
                                 standaloneWebMode = true
-                                exportShortcutMode = true
+                                requestExportMode = true
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
@@ -108,7 +104,7 @@ class MainActivity : ComponentActivity() {
                             viewModel = unfollowViewModel,
                             queue = checkerState.diff.orEmpty(),
                             standaloneWebMode = standaloneWebMode,
-                            exportShortcutMode = exportShortcutMode,
+                            requestExportMode = requestExportMode,
                             isInPipMode = inPipModeState.value,
                             canEnterPip = pipSupported,
                             onEnterPip = { enterQueuePip() },
@@ -165,6 +161,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun buildPipParams(autoEnterEnabled: Boolean): PictureInPictureParams {
         val ratio = (pipAspectWidth.toFloat() / pipAspectHeight.toFloat()).coerceIn(0.42f, 2.38f)
         val safeRational = Rational((ratio * 1000f).toInt().coerceAtLeast(420), 1000)
@@ -177,7 +174,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enterQueuePip() {
-        if (!canEnterPip()) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !canEnterPip()) return
         runCatching {
             enterPictureInPictureMode(buildPipParams(autoEnterEnabled = shouldAutoEnterPip))
         }

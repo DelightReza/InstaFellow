@@ -12,10 +12,10 @@ class UnfollowLogicTest {
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.instagram.com/"))
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://instagram.com/accounts/login/"))
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://accountscenter.instagram.com/"))
-        assertTrue(InstagramAuthHelper.isAllowedUrl(UnfollowConfig.INSTAGRAM_EXPORT_URL))
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://www.facebook.com/login"))
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://static.cdninstagram.com/rsrc.php"))
         assertTrue(InstagramAuthHelper.isAllowedUrl("https://auth.meta.com/"))
+        assertTrue(InstagramAuthHelper.isAllowedUrl(UnfollowConfig.INSTAGRAM_EXPORT_URL))
     }
 
     @Test

@@ -11,19 +11,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -34,16 +37,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
-import com.insta.fellow.ui.theme.BorderSubtle
-import com.insta.fellow.ui.theme.SurfaceCard
-import com.insta.fellow.ui.theme.TextFaint
-import com.insta.fellow.ui.theme.TextMuted
-import com.insta.fellow.ui.theme.TextPrimary
-import com.insta.fellow.ui.theme.TextSecondary
-import com.insta.fellow.ui.theme.VioletLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +48,14 @@ fun DisabledAccountsSheet(
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceCard,
-        contentColor = TextPrimary,
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -75,7 +71,7 @@ fun DisabledAccountsSheet(
                 Text(
                     text = stringResource(R.string.disabled_accounts_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = TextPrimary,
+                    color = colors.onSurface,
                 )
 
                 if (usernames.isNotEmpty()) {
@@ -88,14 +84,12 @@ fun DisabledAccountsSheet(
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
                             contentDescription = null,
-                            tint = TextMuted,
                             modifier = Modifier.size(16.dp),
                         )
-                        Spacer(modifier = Modifier.size(6.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_clear_saved),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -105,7 +99,7 @@ fun DisabledAccountsSheet(
             Text(
                 text = stringResource(R.string.disabled_accounts_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                color = colors.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -119,14 +113,14 @@ fun DisabledAccountsSheet(
                     Text(
                         text = stringResource(R.string.disabled_accounts_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextFaint,
+                        color = colors.onSurfaceVariant,
                     )
                 }
             } else {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                OutlinedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLowest),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
                 ) {
                     LazyColumn(
                         modifier = Modifier
@@ -139,38 +133,35 @@ fun DisabledAccountsSheet(
                             key = { index, username -> "$index-${username.lowercase()}" },
                         ) { index, username ->
                             val restoreCd = stringResource(R.string.cd_restore_account, username)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .padding(start = 14.dp, end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "@$username",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = AppMonoFontFamily,
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = { onRestoreAccount(username) },
-                                    modifier = Modifier.testTag("restore_disabled_button_$index"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Restore,
-                                        contentDescription = restoreCd,
-                                        tint = VioletLight,
-                                        modifier = Modifier.size(18.dp),
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = colors.surfaceContainerLowest),
+                                headlineContent = {
+                                    Text(
+                                        text = "@$username",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = AppMonoFontFamily,
+                                        ),
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                }
-                            }
+                                },
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = { onRestoreAccount(username) },
+                                        modifier = Modifier.testTag("restore_disabled_button_$index"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Restore,
+                                            contentDescription = restoreCd,
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                },
+                            )
                             if (index < usernames.lastIndex) {
-                                HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                                HorizontalDivider(color = colors.outlineVariant)
                             }
                         }
                     }
