@@ -67,15 +67,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.requiredSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.insta.fellow.R
 import com.insta.fellow.debug.DebugLogger
@@ -116,6 +121,7 @@ fun UnfollowBrowserScreen(
     isInPipMode: Boolean = false,
     canEnterPip: Boolean = false,
     onEnterPip: () -> Unit = {},
+    onWebViewSizeChanged: (Int, Int) -> Unit = { _, _ -> },
     onRemoveAccountFromDiff: (String) -> Unit,
     onMarkDisabledAccount: (String) -> Unit = {},
     onNavigateBack: () -> Unit,
@@ -151,6 +157,11 @@ fun UnfollowBrowserScreen(
         mutableStateOf(!standaloneWebMode && queue.isNotEmpty())
     }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
+    var normalWebWidthPx by remember { mutableIntStateOf(0) }
+    var normalWebHeightPx by remember { mutableIntStateOf(0) }
+    var pipBoxWidthPx by remember { mutableIntStateOf(0) }
+    var pipBoxHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
 
     LaunchedEffect(queue) {
         viewModel.syncQueue(queue)
@@ -236,16 +247,69 @@ fun UnfollowBrowserScreen(
                 )
             }
 
-            // Embedded Chrome-configured Instagram WebView (kept inside a stable Box so PiP never recreates it)
+            // Embedded Chrome-configured Instagram WebView (kept inside a stable Box so PiP never recreates it).
+            // In PiP mode, keep the WebView's real phone-width layout size and scale it to fit inside the PiP box
+            // so Instagram pages, dialogs, and buttons stay fully visible instead of cropping.
+            val shouldScaleForPip = isInPipMode &&
+                normalWebWidthPx > 0 &&
+                normalWebHeightPx > 0 &&
+                pipBoxWidthPx > 0 &&
+                pipBoxHeightPx > 0
+            val pipScale = if (shouldScaleForPip) {
+                minOf(
+                    pipBoxWidthPx.toFloat() / normalWebWidthPx.toFloat(),
+                    pipBoxHeightPx.toFloat() / normalWebHeightPx.toFloat(),
+                ).coerceIn(0.05f, 1f)
+            } else {
+                1f
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .clipToBounds()
+                    .onSizeChanged { size ->
+                        if (size.width <= 0 || size.height <= 0) return@onSizeChanged
+                        if (isInPipMode) {
+                            pipBoxWidthPx = size.width
+                            pipBoxHeightPx = size.height
+                        } else {
+                            normalWebWidthPx = size.width
+                            normalWebHeightPx = size.height
+                            onWebViewSizeChanged(size.width, size.height)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                AndroidView(
-                    modifier = Modifier
+                val webViewModifier = if (shouldScaleForPip) {
+                    with(density) {
+                        Modifier
+                            .requiredSize(
+                                width = normalWebWidthPx.toDp(),
+                                height = normalWebHeightPx.toDp(),
+                            )
+                            .testTag("instagram_webview")
+                    }
+                } else {
+                    Modifier
                         .fillMaxSize()
-                        .testTag("instagram_webview"),
+                        .testTag("instagram_webview")
+                }
+
+                AndroidView(
+                    modifier = webViewModifier,
+                    update = { webView ->
+                        if (shouldScaleForPip) {
+                            webView.pivotX = normalWebWidthPx / 2f
+                            webView.pivotY = normalWebHeightPx / 2f
+                            webView.scaleX = pipScale
+                            webView.scaleY = pipScale
+                        } else {
+                            webView.scaleX = 1f
+                            webView.scaleY = 1f
+                        }
+                    },
                     factory = { ctx ->
                     val chromeUserAgent = InstagramAuthHelper.getDeviceChromeUserAgent(ctx)
                     DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
@@ -398,20 +462,21 @@ fun UnfollowBrowserScreen(
                 },
             )
 
-                if (isInPipMode) {
-                    CompactPipStatusPill(
-                        currentUsername = state.currentUsername,
-                        unfollowedCount = state.unfollowedCount,
-                        maxPerSession = state.maxPerSession,
-                        remainingCount = state.remainingQueue.size,
-                        cooldownSecondsLeft = state.cooldownSecondsLeft,
-                        isRunning = state.isRunning,
-                        isPaused = state.step == UnfollowStep.PAUSED || state.step == UnfollowStep.ACTION_BLOCKED,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(6.dp),
-                    )
-                }
+            }
+
+            if (isInPipMode) {
+                CompactPipStatusPill(
+                    currentUsername = state.currentUsername,
+                    unfollowedCount = state.unfollowedCount,
+                    maxPerSession = state.maxPerSession,
+                    remainingCount = state.remainingQueue.size,
+                    cooldownSecondsLeft = state.cooldownSecondsLeft,
+                    isRunning = state.isRunning,
+                    isPaused = state.step == UnfollowStep.PAUSED || state.step == UnfollowStep.ACTION_BLOCKED,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
             }
 
             // Bottom unfollow control panel (hidden in PiP or standalone Web mode unless expanded)

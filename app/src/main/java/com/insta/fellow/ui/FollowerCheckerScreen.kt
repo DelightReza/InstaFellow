@@ -36,16 +36,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -124,6 +129,13 @@ fun FollowerCheckerScreen(
     var showDisabledSheet by remember { mutableStateOf(false) }
     var showExceptionSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.diff == null) {
+        if (uiState.diff == null) {
+            searchQuery = ""
+        }
+    }
 
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
     val clipboardLabel = stringResource(R.string.clipboard_label)
@@ -376,24 +388,93 @@ fun FollowerCheckerScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
+                    val diff = uiState.diff
+                    val trimmedSearch = searchQuery.trim().removePrefix("@")
+                    val filteredDiff = remember(diff, trimmedSearch) {
+                        if (diff == null || trimmedSearch.isEmpty()) {
+                            diff
+                        } else {
+                            diff.filter { it.contains(trimmedSearch, ignoreCase = true) }
+                        }
+                    }
+
+                    if (!diff.isNullOrEmpty()) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(stringResource(R.string.search_compare_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = stringResource(R.string.search_compare_label),
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { searchQuery = "" },
+                                        modifier = Modifier.testTag("clear_search_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.cd_clear_search),
+                                            tint = TextMuted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = VioletLight,
+                                unfocusedBorderColor = BorderSubtle,
+                                focusedContainerColor = SurfaceCard,
+                                unfocusedContainerColor = SurfaceCard,
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                cursorColor = VioletLight,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("compare_search_input"),
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
                     OutputBox(
-                        usernames = uiState.diff,
+                        usernames = filteredDiff,
                         copiedUsername = uiState.copiedUsername,
                         onOpenProfile = { username ->
                             openUrl("https://www.instagram.com/$username/")
                         },
                         onCopyUsername = copyUsername,
                         onAddException = { username -> viewModel.addExceptionAccount(username) },
-                        onRemoveAccount = { index -> viewModel.removeAccount(index) },
+                        onRemoveAccount = { filteredIndex ->
+                            filteredDiff?.getOrNull(filteredIndex)?.let { username ->
+                                viewModel.removeAccountByUsername(username)
+                            }
+                        },
+                        emptyMessage = if (trimmedSearch.isNotEmpty()) {
+                            stringResource(R.string.results_no_match)
+                        } else {
+                            null
+                        },
                     )
 
-                    val diff = uiState.diff
                     if (diff != null) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = when (diff.size) {
-                                0 -> stringResource(R.string.results_none)
-                                1 -> stringResource(R.string.results_count_one)
+                            text = when {
+                                trimmedSearch.isNotEmpty() && diff.isNotEmpty() -> stringResource(
+                                    R.string.results_filtered_count,
+                                    filteredDiff?.size ?: 0,
+                                    diff.size,
+                                )
+                                diff.isEmpty() -> stringResource(R.string.results_none)
+                                diff.size == 1 -> stringResource(R.string.results_count_one)
                                 else -> stringResource(R.string.results_count_many, diff.size)
                             },
                             style = MaterialTheme.typography.bodyMedium,

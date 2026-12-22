@@ -178,4 +178,11 @@
     <string name="error_exception_duplicate">Already in your exception list.</string>
     <string name="exceptions_excluded_one">1 exception skipped</string>
     <string name="exceptions_excluded_many">%1$d exceptions skipped</string>
+
+    <!-- Compare List Search -->
+    <string name="search_compare_label">Search accounts</string>
+    <string name="search_compare_hint">Filter by @username</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="results_no_match">No matching accounts</string>
+    <string name="results_filtered_count">Showing %1$d of %2$d accounts</string>
 </resources>

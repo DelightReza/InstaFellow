@@ -50,6 +50,7 @@ fun OutputBox(
     onCopyUsername: (String) -> Unit,
     onAddException: (String) -> Unit = {},
     onRemoveAccount: (Int) -> Unit,
+    emptyMessage: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val hasResults = !usernames.isNullOrEmpty()
@@ -161,7 +162,7 @@ fun OutputBox(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.results_empty),
+                    text = emptyMessage ?: stringResource(R.string.results_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextFaint,
                 )

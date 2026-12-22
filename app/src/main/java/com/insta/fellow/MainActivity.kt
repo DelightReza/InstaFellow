@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
 
     private var inPipModeState = mutableStateOf(false)
     private var shouldAutoEnterPip: Boolean = false
+    private var pipAspectWidth: Int = 9
+    private var pipAspectHeight: Int = 16
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +102,9 @@ class MainActivity : ComponentActivity() {
                             isInPipMode = inPipModeState.value,
                             canEnterPip = pipSupported,
                             onEnterPip = { enterQueuePip() },
+                            onWebViewSizeChanged = { widthPx, heightPx ->
+                                updatePipAspectRatio(widthPx, heightPx)
+                            },
                             onRemoveAccountFromDiff = { username ->
                                 checkerViewModel.removeAccountByUsername(username)
                             },
@@ -136,9 +141,25 @@ class MainActivity : ComponentActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
+    private fun updatePipAspectRatio(widthPx: Int, heightPx: Int) {
+        if (widthPx <= 0 || heightPx <= 0 || inPipModeState.value) return
+        val newRatio = widthPx.toFloat() / heightPx.toFloat()
+        val oldRatio = pipAspectWidth.toFloat() / pipAspectHeight.toFloat()
+        if (kotlin.math.abs(newRatio - oldRatio) < 0.03f) return
+        pipAspectWidth = widthPx
+        pipAspectHeight = heightPx
+        if (canEnterPip() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                setPictureInPictureParams(buildPipParams(autoEnterEnabled = shouldAutoEnterPip))
+            }
+        }
+    }
+
     private fun buildPipParams(autoEnterEnabled: Boolean): PictureInPictureParams {
+        val ratio = (pipAspectWidth.toFloat() / pipAspectHeight.toFloat()).coerceIn(0.42f, 2.38f)
+        val safeRational = Rational((ratio * 1000f).toInt().coerceAtLeast(420), 1000)
         val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(9, 16))
+            .setAspectRatio(safeRational)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnterEnabled)
         }
