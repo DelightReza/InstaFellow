@@ -841,7 +841,7 @@ private fun CompactPipStatusPill(
                 text = stringResource(
                     R.string.pip_stats_short,
                     unfollowedCount,
-                    UnfollowConfig.formatSessionLimit(maxPerSession),
+                    maxPerSession,
                     remainingCount,
                 ),
                 style = MaterialTheme.typography.labelSmall.copy(

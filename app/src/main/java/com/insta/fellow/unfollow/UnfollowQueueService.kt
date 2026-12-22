@@ -174,7 +174,7 @@ class UnfollowQueueService : Service() {
                 getString(
                     R.string.notif_stats_short,
                     snap.unfollowedCount,
-                    UnfollowConfig.formatSessionLimit(snap.maxPerSession),
+                    snap.maxPerSession,
                     snap.skippedCount,
                     snap.remainingCount,
                 ),
@@ -197,17 +197,8 @@ class UnfollowQueueService : Service() {
         if (snap.cooldownSecondsLeft > 0 && snap.cooldownTotalSeconds > 0) {
             val done = (snap.cooldownTotalSeconds - snap.cooldownSecondsLeft).coerceIn(0, snap.cooldownTotalSeconds)
             builder.setProgress(snap.cooldownTotalSeconds, done, false)
-        } else if (snap.isRunning) {
-            if (UnfollowConfig.isUnlimitedSession(snap.maxPerSession)) {
-                val total = snap.unfollowedCount + snap.remainingCount
-                if (total > 0) {
-                    builder.setProgress(total, snap.unfollowedCount.coerceIn(0, total), false)
-                } else {
-                    builder.setProgress(0, 0, false)
-                }
-            } else {
-                builder.setProgress(snap.maxPerSession, snap.unfollowedCount.coerceIn(0, snap.maxPerSession), false)
-            }
+        } else if (snap.maxPerSession > 0 && snap.isRunning) {
+            builder.setProgress(snap.maxPerSession, snap.unfollowedCount.coerceIn(0, snap.maxPerSession), false)
         } else {
             builder.setProgress(0, 0, false)
         }

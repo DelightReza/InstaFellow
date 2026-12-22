@@ -139,7 +139,7 @@ fun BackupRestoreSheet(
                         label = stringResource(R.string.backup_stat_settings),
                         value = stringResource(
                             R.string.backup_settings_value,
-                            com.insta.fellow.unfollow.UnfollowConfig.formatSessionLimit(maxPerSession),
+                            maxPerSession,
                             cooldownBaseSeconds,
                         ),
                     )

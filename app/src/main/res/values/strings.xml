@@ -72,9 +72,9 @@
 
     <string name="login_prompt_title">Sign in to Instagram</string>
     <string name="login_prompt_desc">Log in directly on Instagram above to begin. Your cookies stay saved on this device until you log out.</string>
-    <string name="queue_ready_subtitle">%1$d queued \u2022 max %2$s/session \u2022 %3$d\u2013%4$ds cooldown</string>
+    <string name="queue_ready_subtitle">%1$d queued \u2022 max %2$d/session \u2022 %3$d\u2013%4$ds cooldown</string>
     <string name="cooldown_slider_label">Cooldown: %1$ds (%2$d\u2013%3$ds random)</string>
-    <string name="queue_stats_format">%1$d/%2$s unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
+    <string name="queue_stats_format">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
 
     <string name="step_idle">Ready to start</string>
     <string name="step_opening_instagram">Opening Instagram\u2026</string>
@@ -88,7 +88,7 @@
     <string name="step_waiting_cooldown">Cooling down %1$ds before next\u2026</string>
     <string name="step_paused">Paused</string>
     <string name="step_action_blocked">Paused \u2014 Instagram prompt detected</string>
-    <string name="step_session_limit">Session limit reached (%1$d/%2$s)</string>
+    <string name="step_session_limit">Session limit reached (%1$d/%2$d)</string>
     <string name="step_completed">Queue finished</string>
 
     <string name="action_blocked_desc">Instagram showed a verification, login, or rate-limit message. Complete any prompt in the browser above before resuming.</string>
@@ -148,9 +148,9 @@
     <string name="notif_title_user">Processing @%1$s</string>
     <string name="notif_title_paused">Unfollow queue paused</string>
     <string name="notif_title_blocked">Queue paused \u2014 action needed</string>
-    <string name="notif_stats_short">%1$d/%2$s unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
+    <string name="notif_stats_short">%1$d/%2$d unfollowed \u2022 %3$d skipped \u2022 %4$d left</string>
     <string name="cd_enter_pip">Open Picture-in-Picture mini window</string>
-    <string name="pip_stats_short">%1$d/%2$s \u2022 %3$d left</string>
+    <string name="pip_stats_short">%1$d/%2$d \u2022 %3$d left</string>
 
     <!-- Exception List -->
     <string name="action_exception_list">Exceptions</string>
@@ -191,12 +191,11 @@
     <string name="action_request_export">Request Export</string>
 
     <!-- Session Limit Slider -->
-    <string name="session_limit_slider_label">Max to unfollow: %1$s accounts/session</string>
+    <string name="session_limit_slider_label">Max to unfollow: %1$d accounts/session</string>
     <string name="session_limit_max">Max</string>
     <string name="session_limit_max_count">Max (%1$d)</string>
     <string name="cd_session_limit_input">Type max accounts to unfollow per session</string>
     <string name="cd_session_limit_max">Set limit to all %1$d remaining non-followers</string>
-    <string name="cd_session_limit_unlimited">Set unlimited accounts per session</string>
 
     <!-- Full Data Backup & Restore -->
     <string name="action_backup">Backup</string>
@@ -210,14 +209,14 @@
     <string name="backup_stat_deleted">Deleted / Unavailable</string>
     <string name="backup_stat_log">Activity Log (unfollowed &amp; skipped)</string>
     <string name="backup_stat_settings">Queue Settings</string>
-    <string name="backup_settings_value">%1$s/session \u2022 %2$ds cooldown</string>
+    <string name="backup_settings_value">%1$d/session \u2022 %2$ds cooldown</string>
     <string name="backup_exported_msg">Backup exported: %1$s</string>
     <string name="backup_imported_merged">Backup merged into your saved data</string>
     <string name="backup_imported_replaced">Backup restored (replaced existing data)</string>
     <string name="error_backup_export">Could not export backup file.</string>
     <string name="error_backup_import">Invalid or unreadable InstaFellow backup JSON.</string>
     <string name="backup_import_dialog_title">Import Backup?</string>
-    <string name="backup_import_dialog_summary">Found %1$d non-followers, %2$d exceptions, %3$d deleted/unavailable, and %4$d log entries (max %5$s/session, %6$ds cooldown).</string>
+    <string name="backup_import_dialog_summary">Found %1$d non-followers, %2$d exceptions, %3$d deleted/unavailable, and %4$d log entries (max %5$d/session, %6$ds cooldown).</string>
     <string name="action_merge">Merge</string>
     <string name="action_replace">Replace All</string>
 </resources>

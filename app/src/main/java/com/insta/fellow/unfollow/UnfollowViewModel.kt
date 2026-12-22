@@ -55,7 +55,6 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private var onSaveDisabledAccount: ((String) -> Unit)? = null
     private var queueServiceStarted = false
     private var ownUsername: String? = null
-    private var directFollowingUrlRedirects = false
     private var useDirectProfileFallback = false
 
     init {
@@ -271,7 +270,6 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
     fun logout() {
         ownUsername = null
-        directFollowingUrlRedirects = false
         useDirectProfileFallback = false
         stopQueueInternal(resetToLogin = true)
         val wv = webViewRef?.get()
@@ -408,9 +406,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private suspend fun runQueueLoop() {
         while (true) {
             val state = _uiState.value
-            if (!UnfollowConfig.isUnlimitedSession(state.maxPerSession) &&
-                state.unfollowedCount >= state.maxPerSession
-            ) {
+            if (state.unfollowedCount >= state.maxPerSession) {
                 _uiState.update {
                     it.copy(
                         step = UnfollowStep.SESSION_LIMIT_REACHED,
@@ -668,9 +664,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             returnToFollowingList()
 
             val updated = _uiState.value
-            if (!UnfollowConfig.isUnlimitedSession(updated.maxPerSession) &&
-                updated.unfollowedCount >= updated.maxPerSession
-            ) {
+            if (updated.unfollowedCount >= updated.maxPerSession) {
                 _uiState.update {
                     it.copy(
                         step = UnfollowStep.SESSION_LIMIT_REACHED,
@@ -698,7 +692,6 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun ensureFollowingListOpen(): FollowingListState {
-        var triedDirectFollowing = false
         var sawOwnProfile = false
         for (attempt in 0 until 4) {
             captureOwnUsernameIfMissing()
@@ -726,7 +719,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             if (status.onOtherUser) {
                 DebugLogger.log(
                     DebugTag.QUEUE,
-                    "Detected another user's page (${_uiState.value.currentUrl}) — navigating back to own Following list",
+                    "Detected another user's page (${_uiState.value.currentUrl}) — navigating back to own profile",
                 )
             }
 
@@ -742,40 +735,15 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             }
 
             if (!status.onProfile) {
-                val ownFollowingUrl = ownUsername?.let { InstagramAuthHelper.buildFollowingUrl(it) }
                 val ownUrl = ownUsername?.let { InstagramAuthHelper.buildProfileUrl(it) }
-                if (!directFollowingUrlRedirects && ownFollowingUrl != null && !triedDirectFollowing) {
-                    triedDirectFollowing = true
-                    _uiState.update { it.copy(step = UnfollowStep.OPENING_FOLLOWING) }
-                    DebugLogger.log(DebugTag.QUEUE, "Opening own Following list directly: $ownFollowingUrl")
-                    withContext(Dispatchers.Main.immediate) {
-                        webViewRef?.get()?.loadUrl(ownFollowingUrl)
-                    }
-                    humanDelay(2_500L, 3_800L)
-                    val afterDirectStatus = readPageStatus()
-                    if (afterDirectStatus.followingOpen) return FollowingListState.OPEN
-                    val currentPath = _uiState.value.currentUrl.lowercase()
-                    if (!currentPath.contains("/following")) {
-                        directFollowingUrlRedirects = true
-                        DebugLogger.log(
-                            DebugTag.QUEUE,
-                            "Direct /following/ redirected to profile ($currentPath) — switching to tablet/desktop dialog flow",
-                        )
-                    }
-                    if (afterDirectStatus.onProfile) {
-                        sawOwnProfile = true
-                    } else if (!afterDirectStatus.onProfile) {
-                        continue
-                    }
-                } else if (ownUrl != null) {
-                    _uiState.update { it.copy(step = UnfollowStep.OPENING_PROFILE) }
-                    DebugLogger.log(DebugTag.QUEUE, "Opening own profile for Following dialog: $ownUrl")
+                _uiState.update { it.copy(step = UnfollowStep.OPENING_PROFILE) }
+                if (ownUrl != null) {
+                    DebugLogger.log(DebugTag.QUEUE, "Opening own profile: $ownUrl")
                     withContext(Dispatchers.Main.immediate) {
                         webViewRef?.get()?.loadUrl(ownUrl)
                     }
                     humanDelay(2_200L, 3_500L)
                 } else {
-                    _uiState.update { it.copy(step = UnfollowStep.OPENING_PROFILE) }
                     val profileClick = evaluateJs(InstagramDomScripts.openProfileTabJs())
                     if (profileClick == "CLICKED") {
                         humanDelay(2_200L, 3_500L)
@@ -918,44 +886,31 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _uiState.update { it.copy(step = UnfollowStep.RETURNING_TO_LIST) }
-        val ownProfileUrl = ownUsername?.let { InstagramAuthHelper.buildProfileUrl(it) }
-        val ownFollowingUrl = ownUsername?.let { InstagramAuthHelper.buildFollowingUrl(it) }
-        if (directFollowingUrlRedirects && ownProfileUrl != null) {
-            DebugLogger.log(DebugTag.QUEUE, "Returning to own profile (tablet/desktop mode): $ownProfileUrl")
-            withContext(Dispatchers.Main.immediate) {
-                webViewRef?.get()?.loadUrl(ownProfileUrl)
+        val wentBack = withContext(Dispatchers.Main.immediate) {
+            val wv = webViewRef?.get()
+            if (wv?.canGoBack() == true) {
+                DebugLogger.log(DebugTag.QUEUE, "Navigating back from profile to Following list")
+                wv.goBack()
+                true
+            } else {
+                false
             }
-            humanDelay(1_800L, 2_900L)
-            return
         }
-        if (ownFollowingUrl != null) {
-            DebugLogger.log(DebugTag.QUEUE, "Returning directly to $ownFollowingUrl")
-            withContext(Dispatchers.Main.immediate) {
-                webViewRef?.get()?.loadUrl(ownFollowingUrl)
-            }
-            humanDelay(2_000L, 3_200L)
+        if (wentBack) {
+            humanDelay(1_600L, 2_700L)
             val status = readPageStatus()
             if (status.followingOpen) {
                 evaluateJs(InstagramDomScripts.setSearchTextJs(""))
-            } else if (!_uiState.value.currentUrl.lowercase().contains("/following")) {
-                directFollowingUrlRedirects = true
-                DebugLogger.log(
-                    DebugTag.QUEUE,
-                    "Direct /following/ redirected back to profile — switching to tablet/desktop dialog flow",
-                )
             }
             return
         }
-        withContext(Dispatchers.Main.immediate) {
-            val wv = webViewRef?.get()
-            if (wv?.canGoBack() == true) {
-                wv.goBack()
+        val ownProfileUrl = ownUsername?.let { InstagramAuthHelper.buildProfileUrl(it) }
+        if (ownProfileUrl != null) {
+            DebugLogger.log(DebugTag.QUEUE, "No back history — opening own profile: $ownProfileUrl")
+            withContext(Dispatchers.Main.immediate) {
+                webViewRef?.get()?.loadUrl(ownProfileUrl)
             }
-        }
-        humanDelay(1_600L, 2_700L)
-        val status = readPageStatus()
-        if (status.followingOpen) {
-            evaluateJs(InstagramDomScripts.setSearchTextJs(""))
+            humanDelay(1_800L, 2_800L)
         }
     }
 

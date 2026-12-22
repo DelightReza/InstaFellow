@@ -102,23 +102,9 @@ class AppBackupCodecTest {
     }
 
     @Test
-    fun encodeDecodeAndMerge_preservesUnlimitedSessionLimit() {
-        val original = AppBackupData(
-            nonFollowers = listOf("alice"),
-            cooldownBaseSeconds = 8,
-            maxPerSession = UnfollowConfig.SESSION_LIMIT_UNLIMITED,
-        )
-
-        val json = AppBackupCodec.encode(original)
-        val decoded = AppBackupCodec.decode(json)
-        assertEquals(UnfollowConfig.SESSION_LIMIT_UNLIMITED, decoded.maxPerSession)
-        assertTrue(UnfollowConfig.isUnlimitedSession(decoded.maxPerSession))
-
-        val merged = AppBackupCodec.merge(
-            existing = AppBackupData(nonFollowers = listOf("bob"), maxPerSession = 25),
-            incoming = decoded,
-        )
-        assertEquals(UnfollowConfig.SESSION_LIMIT_UNLIMITED, merged.maxPerSession)
+    fun encodeDecode_clampsZeroToMinAndPreservesCustomLimit() {
+        val zeroDecoded = AppBackupCodec.decode(AppBackupCodec.encode(AppBackupData(maxPerSession = 0)))
+        assertEquals(UnfollowConfig.SESSION_LIMIT_MIN, zeroDecoded.maxPerSession)
 
         val custom = AppBackupCodec.decode(AppBackupCodec.encode(AppBackupData(maxPerSession = 120)))
         assertEquals(120, custom.maxPerSession)

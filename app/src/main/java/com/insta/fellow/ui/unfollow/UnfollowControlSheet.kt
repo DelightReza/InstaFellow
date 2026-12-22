@@ -144,7 +144,7 @@ fun UnfollowControlSheet(
                         title = stringResource(
                             R.string.step_session_limit,
                             state.unfollowedCount,
-                            UnfollowConfig.formatSessionLimit(state.maxPerSession),
+                            state.maxPerSession,
                         ),
                         body = stringResource(R.string.session_limit_desc, state.maxPerSession),
                         onDone = onDone,
@@ -249,7 +249,7 @@ private fun ReadyContent(
                 text = stringResource(
                     R.string.queue_ready_subtitle,
                     state.remainingQueue.size,
-                    UnfollowConfig.formatSessionLimit(state.maxPerSession),
+                    state.maxPerSession,
                     range.first,
                     range.last,
                 ),
@@ -395,7 +395,7 @@ private fun ActiveQueueContent(
             text = stringResource(
                 R.string.queue_stats_format,
                 state.unfollowedCount,
-                UnfollowConfig.formatSessionLimit(state.maxPerSession),
+                state.maxPerSession,
                 state.skippedCount,
                 state.remainingQueue.size,
             ),
@@ -671,22 +671,19 @@ private fun SessionLimitSliderSection(
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
-    val isUnlimited = UnfollowConfig.isUnlimitedSession(maxPerSession)
     val maxQueueTarget = if (remainingQueueCount > 0) {
         UnfollowConfig.normalizeSessionLimit(remainingQueueCount)
     } else {
         0
     }
-    val isMaxSelected = remainingQueueCount > 0 && !isUnlimited && maxPerSession == maxQueueTarget
+    val isMaxSelected = remainingQueueCount > 0 && maxPerSession == maxQueueTarget
 
-    var inputText by remember {
-        mutableStateOf(if (isUnlimited) "" else maxPerSession.toString())
-    }
+    var inputText by remember { mutableStateOf(maxPerSession.toString()) }
     var isFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(maxPerSession, isFocused) {
         if (!isFocused) {
-            val expected = if (isUnlimited) "" else maxPerSession.toString()
+            val expected = maxPerSession.toString()
             if (inputText != expected) {
                 inputText = expected
             }
@@ -695,26 +692,21 @@ private fun SessionLimitSliderSection(
 
     val commitTypedLimit: () -> Unit = {
         val parsed = inputText.toIntOrNull()
-        val next = if (inputText.isBlank() || parsed == 0) {
-            UnfollowConfig.SESSION_LIMIT_UNLIMITED
-        } else if (parsed != null) {
+        val next = if (parsed != null) {
             UnfollowConfig.normalizeSessionLimit(parsed)
         } else {
             maxPerSession
         }
-        inputText = if (UnfollowConfig.isUnlimitedSession(next)) "" else next.toString()
+        inputText = next.toString()
         onValueChange(next)
     }
 
-    val sliderValue = if (isUnlimited) {
-        UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat()
-    } else {
-        maxPerSession.coerceIn(UnfollowConfig.SESSION_LIMIT_MIN, UnfollowConfig.SESSION_LIMIT_MAX).toFloat()
-    }
+    val sliderValue = maxPerSession
+        .coerceIn(UnfollowConfig.SESSION_LIMIT_MIN, UnfollowConfig.SESSION_LIMIT_MAX)
+        .toFloat()
 
     val inputCd = stringResource(R.string.cd_session_limit_input)
     val maxCd = stringResource(R.string.cd_session_limit_max, remainingQueueCount)
-    val unlimitedCd = stringResource(R.string.cd_session_limit_unlimited)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -723,16 +715,13 @@ private fun SessionLimitSliderSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(
-                    R.string.session_limit_slider_label,
-                    UnfollowConfig.formatSessionLimit(maxPerSession),
-                ),
+                text = stringResource(R.string.session_limit_slider_label, maxPerSession),
                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMonoFontFamily),
                 color = colors.secondary,
                 modifier = Modifier.testTag("session_limit_slider_label"),
             )
             Text(
-                text = "${UnfollowConfig.SESSION_LIMIT_MIN}–∞",
+                text = "${UnfollowConfig.SESSION_LIMIT_MIN}–${UnfollowConfig.SESSION_LIMIT_MAX}+",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMonoFontFamily),
                 color = colors.onSurfaceVariant,
             )
@@ -765,11 +754,11 @@ private fun SessionLimitSliderSection(
                 ) {
                     if (inputText.isEmpty()) {
                         Text(
-                            text = "∞",
+                            text = UnfollowConfig.SESSION_LIMIT_MIN.toString(),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = AppMonoFontFamily,
                             ),
-                            color = colors.onSurfaceVariant,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -779,12 +768,8 @@ private fun SessionLimitSliderSection(
                             val digits = raw.filter { it.isDigit() }.take(5)
                             inputText = digits
                             val parsed = digits.toIntOrNull()
-                            when {
-                                digits.isEmpty() -> onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
-                                parsed == 0 -> onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
-                                parsed != null && parsed >= UnfollowConfig.SESSION_LIMIT_MIN -> {
-                                    onValueChange(UnfollowConfig.normalizeSessionLimit(parsed))
-                                }
+                            if (parsed != null && parsed >= UnfollowConfig.SESSION_LIMIT_MIN) {
+                                onValueChange(UnfollowConfig.normalizeSessionLimit(parsed))
                             }
                         },
                         singleLine = true,
@@ -849,7 +834,7 @@ private fun SessionLimitSliderSection(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -858,7 +843,7 @@ private fun SessionLimitSliderSection(
                         } else {
                             stringResource(R.string.session_limit_max)
                         },
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = when {
                             remainingQueueCount <= 0 -> colors.onSurfaceVariant.copy(alpha = 0.5f)
                             isMaxSelected -> colors.onSecondaryContainer
@@ -870,43 +855,6 @@ private fun SessionLimitSliderSection(
                     )
                 }
             }
-
-            Surface(
-                onClick = {
-                    focusManager.clearFocus()
-                    inputText = ""
-                    onValueChange(UnfollowConfig.SESSION_LIMIT_UNLIMITED)
-                },
-                shape = MaterialTheme.shapes.medium,
-                color = if (isUnlimited) colors.secondaryContainer else colors.surfaceContainerLowest,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (isUnlimited) colors.secondary.copy(alpha = 0.6f) else colors.outlineVariant,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = unlimitedCd }
-                    .testTag("session_limit_unlimited_button"),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "∞",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = AppMonoFontFamily,
-                        ),
-                        color = if (isUnlimited) colors.onSecondaryContainer else colors.onSurface,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-            }
         }
 
         Slider(
@@ -914,15 +862,11 @@ private fun SessionLimitSliderSection(
             onValueChange = {
                 focusManager.clearFocus()
                 val rounded = kotlin.math.round(it).toInt()
-                val next = if (rounded >= UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS) {
-                    UnfollowConfig.SESSION_LIMIT_UNLIMITED
-                } else {
-                    rounded
-                }
-                inputText = if (UnfollowConfig.isUnlimitedSession(next)) "" else next.toString()
-                onValueChange(next)
+                    .coerceIn(UnfollowConfig.SESSION_LIMIT_MIN, UnfollowConfig.SESSION_LIMIT_MAX)
+                inputText = rounded.toString()
+                onValueChange(rounded)
             },
-            valueRange = UnfollowConfig.SESSION_LIMIT_MIN.toFloat()..UnfollowConfig.SESSION_LIMIT_SLIDER_UNLIMITED_POS.toFloat(),
+            valueRange = UnfollowConfig.SESSION_LIMIT_MIN.toFloat()..UnfollowConfig.SESSION_LIMIT_MAX.toFloat(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

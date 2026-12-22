@@ -893,7 +893,7 @@ fun FollowerCheckerScreen(
                         backupData.exceptionList.size,
                         backupData.disabledAccounts.size,
                         backupData.activityLog.size,
-                        com.insta.fellow.unfollow.UnfollowConfig.formatSessionLimit(backupData.maxPerSession),
+                        backupData.maxPerSession,
                         backupData.cooldownBaseSeconds,
                     ),
                 )

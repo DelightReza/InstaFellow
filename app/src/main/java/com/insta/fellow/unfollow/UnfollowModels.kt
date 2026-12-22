@@ -5,11 +5,9 @@ object UnfollowConfig {
     const val INSTAGRAM_LOGIN_URL = "https://www.instagram.com/accounts/login/"
     const val INSTAGRAM_EXPORT_URL = "https://www.instagram.com/download/request/"
     const val MAX_UNFOLLOWS_PER_SESSION = 25
-    const val SESSION_LIMIT_UNLIMITED = 0
     const val SESSION_LIMIT_MIN = 5
     const val SESSION_LIMIT_MAX = 50
     const val SESSION_LIMIT_MAX_CUSTOM = 10_000
-    const val SESSION_LIMIT_SLIDER_UNLIMITED_POS = 51
     const val COOLDOWN_BASE_MIN_SEC = 3
     const val COOLDOWN_BASE_MAX_SEC = 25
     const val COOLDOWN_DEFAULT_BASE_SEC = 8
@@ -23,17 +21,8 @@ object UnfollowConfig {
     const val SEARCH_SETTLE_MIN_MS = 2_000L
     const val SEARCH_SETTLE_MAX_MS = 3_600L
 
-    fun isUnlimitedSession(limit: Int): Boolean = limit == SESSION_LIMIT_UNLIMITED
-
-    fun normalizeSessionLimit(limit: Int): Int = when {
-        limit == SESSION_LIMIT_UNLIMITED -> SESSION_LIMIT_UNLIMITED
-        limit < SESSION_LIMIT_MIN -> SESSION_LIMIT_MIN
-        limit > SESSION_LIMIT_MAX_CUSTOM -> SESSION_LIMIT_MAX_CUSTOM
-        else -> limit
-    }
-
-    fun formatSessionLimit(limit: Int): String =
-        if (isUnlimitedSession(limit)) "∞" else limit.toString()
+    fun normalizeSessionLimit(limit: Int): Int =
+        limit.coerceIn(SESSION_LIMIT_MIN, SESSION_LIMIT_MAX_CUSTOM)
 
     fun cooldownRangeSec(baseSeconds: Int): IntRange {
         val clamped = baseSeconds.coerceIn(COOLDOWN_BASE_MIN_SEC, COOLDOWN_BASE_MAX_SEC)
