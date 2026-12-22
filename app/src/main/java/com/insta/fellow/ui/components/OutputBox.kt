@@ -2,11 +2,10 @@ package com.insta.fellow.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +17,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GroupOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,14 +31,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
+import com.insta.fellow.ui.theme.BgCanvas
 import com.insta.fellow.ui.theme.BorderSubtle
 import com.insta.fellow.ui.theme.TextDim
 import com.insta.fellow.ui.theme.TextFaint
+import com.insta.fellow.ui.theme.TextMuted
 import com.insta.fellow.ui.theme.TextSecondary
 import com.insta.fellow.ui.theme.VioletLight
 
@@ -59,8 +62,8 @@ fun OutputBox(
         modifier = modifier
             .fillMaxWidth()
             .testTag("results_output_box"),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        color = BgCanvas.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, BorderSubtle),
     ) {
         if (hasResults) {
@@ -68,7 +71,7 @@ fun OutputBox(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp)
+                    .heightIn(max = 310.dp)
                     .verticalScroll(scrollState),
             ) {
                 usernames.forEachIndexed { index, username ->
@@ -102,7 +105,7 @@ fun OutputBox(
                                 .weight(1f)
                                 .clickable { onOpenProfile(username) }
                                 .semantics { contentDescription = openProfileCd }
-                                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                         )
 
                         IconButton(
@@ -155,16 +158,24 @@ fun OutputBox(
                 }
             }
         } else {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(208.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.GroupOff,
+                    contentDescription = null,
+                    tint = TextDim,
+                    modifier = Modifier.size(28.dp),
+                )
                 Text(
-                    text = emptyMessage ?: stringResource(R.string.results_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextFaint,
+                    text = emptyMessage ?: stringResource(R.string.results_empty_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (emptyMessage != null) TextMuted else TextFaint,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

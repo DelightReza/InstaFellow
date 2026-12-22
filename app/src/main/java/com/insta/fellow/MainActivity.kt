@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
                 var destination by rememberSaveable { mutableStateOf(AppDestination.CHECKER) }
                 var standaloneWebMode by rememberSaveable { mutableStateOf(false) }
+                var exportShortcutMode by rememberSaveable { mutableStateOf(false) }
 
                 val pipSupported = canEnterPip()
                 val autoPip = destination == AppDestination.UNFOLLOW_BROWSER && unfollowState.isRunning
@@ -84,11 +85,19 @@ class MainActivity : ComponentActivity() {
                             activityLog = unfollowState.activityLog,
                             onOpenUnfollowBrowser = {
                                 standaloneWebMode = false
+                                exportShortcutMode = false
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
                             onOpenWebBrowser = {
                                 standaloneWebMode = true
+                                exportShortcutMode = false
+                                unfollowViewModel.refreshAuthState()
+                                destination = AppDestination.UNFOLLOW_BROWSER
+                            },
+                            onOpenExportShortcut = {
+                                standaloneWebMode = true
+                                exportShortcutMode = true
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
@@ -99,6 +108,7 @@ class MainActivity : ComponentActivity() {
                             viewModel = unfollowViewModel,
                             queue = checkerState.diff.orEmpty(),
                             standaloneWebMode = standaloneWebMode,
+                            exportShortcutMode = exportShortcutMode,
                             isInPipMode = inPipModeState.value,
                             canEnterPip = pipSupported,
                             onEnterPip = { enterQueuePip() },

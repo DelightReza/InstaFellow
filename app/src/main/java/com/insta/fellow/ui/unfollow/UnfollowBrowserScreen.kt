@@ -24,6 +24,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -44,6 +46,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -118,6 +122,7 @@ fun UnfollowBrowserScreen(
     viewModel: UnfollowViewModel,
     queue: List<String>,
     standaloneWebMode: Boolean,
+    exportShortcutMode: Boolean = false,
     isInPipMode: Boolean = false,
     canEnterPip: Boolean = false,
     onEnterPip: () -> Unit = {},
@@ -155,6 +160,9 @@ fun UnfollowBrowserScreen(
     var showDebugSheet by remember { mutableStateOf(false) }
     var showQueuePanel by remember(standaloneWebMode, queue.isNotEmpty()) {
         mutableStateOf(!standaloneWebMode && queue.isNotEmpty())
+    }
+    var showExportGuide by remember(exportShortcutMode) {
+        mutableStateOf(exportShortcutMode)
     }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var normalWebWidthPx by remember { mutableIntStateOf(0) }
@@ -245,6 +253,12 @@ fun UnfollowBrowserScreen(
                     onLogoutClick = { showLogoutDialog = true },
                     onDebugHoldTriggered = { showDebugSheet = true },
                 )
+
+                if (showExportGuide) {
+                    ExportGuideBanner(
+                        onDismiss = { showExportGuide = false },
+                    )
+                }
             }
 
             // Embedded Chrome-configured Instagram WebView (kept inside a stable Box so PiP never recreates it).
@@ -451,13 +465,18 @@ fun UnfollowBrowserScreen(
                         viewModel.attachWebView(this, onRemoveAccountFromDiff, onMarkDisabledAccount)
                         webViewInstance = this
 
-                        // Always load Instagram home so Instagram itself manages login vs feed naturally
-                        // without triggering a stale /accounts/login redirect loop.
+                        val initialUrl = if (exportShortcutMode &&
+                            InstagramAuthHelper.isAllowedUrl(UnfollowConfig.INSTAGRAM_EXPORT_URL)
+                        ) {
+                            UnfollowConfig.INSTAGRAM_EXPORT_URL
+                        } else {
+                            UnfollowConfig.INSTAGRAM_HOME_URL
+                        }
                         DebugLogger.log(
                             DebugTag.WEB,
-                            "Initial load: ${UnfollowConfig.INSTAGRAM_HOME_URL} (standalone=$standaloneWebMode)",
+                            "Initial load: $initialUrl (standalone=$standaloneWebMode, exportShortcut=$exportShortcutMode)",
                         )
-                        loadUrl(UnfollowConfig.INSTAGRAM_HOME_URL)
+                        loadUrl(initialUrl)
                     }
                 },
             )
@@ -875,6 +894,108 @@ private fun CompactPipStatusPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun ExportGuideBanner(
+    onDismiss: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(true) }
+    var checked1 by remember { mutableStateOf(false) }
+    var checked2 by remember { mutableStateOf(false) }
+    var checked3 by remember { mutableStateOf(false) }
+    var checked4 by remember { mutableStateOf(false) }
+
+    val steps = listOf(
+        Triple(R.string.export_guide_step_1, checked1) { checked1 = !checked1 },
+        Triple(R.string.export_guide_step_2, checked2) { checked2 = !checked2 },
+        Triple(R.string.export_guide_step_3, checked3) { checked3 = !checked3 },
+        Triple(R.string.export_guide_step_4, checked4) { checked4 = !checked4 },
+    )
+
+    Surface(
+        color = SurfaceCard,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("export_guide_banner"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.export_guide_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = VioletLight,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("toggle_export_guide_button"),
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = stringResource(R.string.cd_toggle_export_guide),
+                        tint = TextMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("dismiss_export_guide_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.cd_dismiss_export_guide),
+                        tint = TextMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            if (expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 6.dp, end = 14.dp, bottom = 10.dp),
+                ) {
+                    steps.forEachIndexed { index, (labelRes, checked, onToggle) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable(onClick = onToggle)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("export_guide_step_${index + 1}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (checked) {
+                                    Icons.Rounded.CheckBox
+                                } else {
+                                    Icons.Rounded.CheckBoxOutlineBlank
+                                },
+                                contentDescription = null,
+                                tint = if (checked) VioletLight else TextDim,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (checked) TextDim else TextSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
         }
     }
 }

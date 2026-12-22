@@ -2,25 +2,29 @@ package com.insta.fellow.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Preserves the original dark neutral + violet palette from the web app
-val BgCanvas = Color(0xFF0F0F0F)         // #0f0f0f
-val SurfaceCard = Color(0xFF171717)      // neutral-900
-val SurfaceHover = Color(0xFF262626)     // neutral-800
-val BorderSubtle = Color(0xFF262626)     // neutral-800
-val BorderMuted = Color(0xFF404040)      // neutral-700
-val BorderStrong = Color(0xFF737373)     // neutral-500
+// Obsidian & Royal Violet Studio palette
+val BgCanvas = Color(0xFF09090D)          // Deep obsidian canvas
+val SurfaceCard = Color(0xFF13131A)       // Primary elevated card
+val SurfaceHover = Color(0xFF1D1D27)      // Secondary surface / chips
+val BorderSubtle = Color(0xFF232331)      // Crisp hairline divider
+val BorderMuted = Color(0xFF343447)       // Interactive border
+val BorderStrong = Color(0xFF6B6B82)      // High-contrast outline
 
-val TextPrimary = Color(0xFFFAFAFA)      // #fafafa / white
-val TextSecondary = Color(0xFFE5E5E5)    // neutral-200
-val TextBody = Color(0xFFD4D4D4)         // neutral-300
-val TextMuted = Color(0xFFA3A3A3)        // neutral-400
-val TextDim = Color(0xFF737373)          // neutral-500
-val TextFaint = Color(0xFF525252)        // neutral-600
+val TextPrimary = Color(0xFFF8F8FC)       // Crisp near-white
+val TextSecondary = Color(0xFFE4E4EE)     // List items / titles
+val TextBody = Color(0xFFCDCDDC)          // Body copy
+val TextMuted = Color(0xFF9898AE)         // Subtitles / captions
+val TextDim = Color(0xFF707087)           // Secondary metadata
+val TextFaint = Color(0xFF525268)         // Placeholders / empty states
 
-val VioletPrimary = Color(0xFF8B5CF6)    // violet-500
-val VioletLight = Color(0xFFA78BFA)      // violet-400
-val VioletDark = Color(0xFF7C3AED)       // violet-600
-val VioletContainer = Color(0x14A78BFA)  // violet-400 / 8%
-val VioletBorder = Color(0x99A78BFA)     // violet-400 / 60%
+val VioletPrimary = Color(0xFF8B5CF6)     // Signature violet
+val VioletLight = Color(0xFFA78BFA)       // Accent text & active icons
+val VioletDark = Color(0xFF6D28D9)        // Deep accent gradient stop
+val VioletContainer = Color(0x1E8B5CF6)   // Subtle violet tint surface
+val VioletBorder = Color(0x88A78BFA)      // Active violet border
 
-val ErrorRed = Color(0xFFF87171)         // red-400
+val StatusEmerald = Color(0xFF34D399)     // Connected / signed-in dot
+val StatusAmber = Color(0xFFFBBF24)       // Attention / sign-in needed dot
+val IndigoGlow = Color(0xFF4F46E5)        // Ambient background accent
+
+val ErrorRed = Color(0xFFF87171)          // Soft coral-red error

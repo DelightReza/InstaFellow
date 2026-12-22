@@ -128,7 +128,8 @@
     <string name="msg_webview_note">Shows a live notification and supports Picture-in-Picture when you switch apps while running.</string>
 
     <!-- Standalone Web & Debug Menu -->
-    <string name="cd_open_web">Open Instagram Web (hold 3s for debug logs)</string>
+    <string name="cd_open_web">Continue to WebInsta (hold 3s for debug logs)</string>
+    <string name="action_continue_webinsta">Continue to WebInsta</string>
     <string name="action_sign_in_web">Sign in on Instagram Web</string>
     <string name="action_open_web">Open Instagram Web</string>
     <string name="action_show_queue">Queue</string>
@@ -185,4 +186,29 @@
     <string name="cd_clear_search">Clear search</string>
     <string name="results_no_match">No matching accounts</string>
     <string name="results_filtered_count">Showing %1$d of %2$d accounts</string>
+
+    <!-- Request Export Shortcut -->
+    <string name="action_request_export">Request Export</string>
+    <string name="export_guide_title">Export Checklist</string>
+    <string name="export_guide_step_1">Pick Some of your information \u2192 Followers and following only</string>
+    <string name="export_guide_step_2">Set Date range to All time</string>
+    <string name="export_guide_step_3">Set Format to JSON (or HTML)</string>
+    <string name="export_guide_step_4">Verify notification email (add one if missing) and finish any prompt</string>
+    <string name="cd_toggle_export_guide">Toggle export checklist</string>
+    <string name="cd_dismiss_export_guide">Hide export checklist</string>
+
+    <!-- Redesign & Guides Sheet -->
+    <string name="cd_open_guides">Open guides and tutorial</string>
+    <string name="guides_sheet_title">Guides &amp; Info</string>
+    <string name="section_import_title">Import Exports</string>
+    <string name="section_manage_title">Tools &amp; Lists</string>
+    <string name="section_results_title">Results</string>
+    <string name="account_count_one">1 account</string>
+    <string name="account_count_many">%1$d accounts</string>
+    <string name="results_empty_hint">Upload both exports above and tap Compare to see who doesn\'t follow you back.</string>
+    <string name="action_log_short">Log (%1$d)</string>
+    <string name="action_deleted_short">Deleted (%1$d)</string>
+    <string name="status_not_signed_in">Not signed in</string>
+    <string name="session_card_hint">Hold WebInsta 3s for debug logs</string>
+    <string name="action_open_export_from_guide">Open Export Shortcut</string>
 </resources>
