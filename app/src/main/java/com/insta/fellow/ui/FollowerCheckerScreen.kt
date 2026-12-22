@@ -336,54 +336,12 @@ fun FollowerCheckerScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
+                        WebIconButton(
+                            isLoggedIn = isInstagramLoggedIn,
+                            onTap = onOpenWebBrowser,
+                            onLongPressDebug = { showDebugSheet = true },
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .background(
-                                            color = if (isInstagramLoggedIn) colors.tertiary else colors.outline,
-                                            shape = CircleShape,
-                                        ),
-                                )
-                                Column {
-                                    Text(
-                                        text = if (isInstagramLoggedIn) {
-                                            stringResource(R.string.login_status_signed_in)
-                                        } else {
-                                            stringResource(R.string.status_not_signed_in)
-                                        },
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.session_card_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            WebIconButton(
-                                isLoggedIn = isInstagramLoggedIn,
-                                onTap = onOpenWebBrowser,
-                                onLongPressDebug = { showDebugSheet = true },
-                            )
-                        }
+                        )
 
                         HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
 

@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +69,10 @@ fun WebIconButton(
     val currentOnLongPress by rememberUpdatedState(onLongPressDebug)
     var holdProgress by remember { mutableFloatStateOf(0f) }
 
-    val cd = stringResource(R.string.cd_open_web)
+    val cd = stringResource(if (isLoggedIn) R.string.cd_open_web else R.string.cd_login_web)
+    val label = stringResource(
+        if (isLoggedIn) R.string.action_continue_webinsta else R.string.action_login_webinsta,
+    )
     val shape = MaterialTheme.shapes.extraLarge
     val buttonBrush = if (isLoggedIn) {
         Brush.horizontalGradient(listOf(colors.primary, colors.secondary))
@@ -126,18 +131,29 @@ fun WebIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (isLoggedIn) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(color = colors.tertiary, shape = CircleShape),
+                )
+            }
             Icon(
-                imageVector = Icons.Rounded.Language,
+                imageVector = if (isLoggedIn) {
+                    Icons.Rounded.Language
+                } else {
+                    Icons.AutoMirrored.Rounded.Login
+                },
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = stringResource(R.string.action_continue_webinsta),
+                text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
                 maxLines = 1,

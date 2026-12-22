@@ -48,7 +48,6 @@
     <string name="default_export_filename">unfollows.txt</string>
 
     <!-- Login & Unfollow Browser -->
-    <string name="login_status_signed_in">Instagram signed in</string>
     <string name="status_signed_in_short">Signed in</string>
     <string name="status_login_short">Login</string>
 
@@ -122,8 +121,10 @@
     <string name="msg_webview_note">Shows a live notification and supports Picture-in-Picture when you switch apps while running.</string>
 
     <!-- Standalone Web & Debug Menu -->
-    <string name="cd_open_web">Continue to WebInsta (hold 3s for debug logs)</string>
+    <string name="cd_open_web">Continue to WebInsta</string>
+    <string name="cd_login_web">Login to WebInsta</string>
     <string name="action_continue_webinsta">Continue to WebInsta</string>
+    <string name="action_login_webinsta">Login to WebInsta</string>
     <string name="action_show_queue">Queue</string>
     <string name="action_hide_queue">Full Web</string>
     <string name="debug_menu_title">Debug Logs</string>
@@ -187,7 +188,5 @@
     <string name="results_empty_hint">Upload both exports above and tap Compare to see who doesn\'t follow you back.</string>
     <string name="action_log_short">Log (%1$d)</string>
     <string name="action_deleted_short">Deleted (%1$d)</string>
-    <string name="status_not_signed_in">Not signed in</string>
-    <string name="session_card_hint">Hold WebInsta 3s for debug logs</string>
     <string name="action_request_export">Request Export</string>
 </resources>
