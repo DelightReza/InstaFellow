@@ -385,11 +385,7 @@ object InstagramDomScripts {
                 if (bodyText.indexOf('no results found') !== -1 || bodyText.indexOf('no users found') !== -1) {
                   return 'NOT_FOUND';
                 }
-                var spinner = scope.querySelector('svg[aria-label*="Loading" i], div[role="progressbar"]');
-                if (spinner !== null) {
-                  return 'LOADING';
-                }
-                return 'NOT_FOUND';
+                return 'LOADING';
               } catch (e) {
                 return 'ERROR';
               }

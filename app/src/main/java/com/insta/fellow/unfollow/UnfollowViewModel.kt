@@ -821,16 +821,20 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun pollSearchMatch(username: String): String {
-        repeat(4) {
+        var sawList = false
+        repeat(5) {
             if (readPageStatus().blocked) return "BLOCKED"
-            val result = evaluateJs(InstagramDomScripts.findSearchMatchJs(username))
-            when (result) {
-                "FOUND", "NOT_FOUND" -> return result
-                "LOADING" -> humanDelay(1_000L, 1_600L)
+            when (evaluateJs(InstagramDomScripts.findSearchMatchJs(username))) {
+                "FOUND" -> return "FOUND"
+                "NOT_FOUND" -> return "NOT_FOUND"
+                "LOADING" -> {
+                    sawList = true
+                    humanDelay(900L, 1_300L)
+                }
                 else -> humanDelay(800L, 1_200L)
             }
         }
-        return "TIMEOUT"
+        return if (sawList) "NOT_FOUND" else "TIMEOUT"
     }
 
     private suspend fun pollProfileAction(): String {
@@ -886,19 +890,43 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _uiState.update { it.copy(step = UnfollowStep.RETURNING_TO_LIST) }
-        val wentBack = withContext(Dispatchers.Main.immediate) {
-            val wv = webViewRef?.get()
-            if (wv?.canGoBack() == true) {
-                DebugLogger.log(DebugTag.QUEUE, "Navigating back from profile to Following list")
-                wv.goBack()
-                true
-            } else {
-                false
+        val jsBackResult = evaluateJs(
+            """
+            (function() {
+              try {
+                if (window.history && window.history.length > 1) {
+                  window.history.back();
+                  return 'OK';
+                }
+                return 'EMPTY';
+              } catch (e) {
+                return 'ERROR';
+              }
+            })();
+            """.trimIndent(),
+        )
+        val wentBack = if (jsBackResult == "OK") {
+            DebugLogger.log(DebugTag.QUEUE, "Navigating back via history.back() from profile")
+            true
+        } else {
+            withContext(Dispatchers.Main.immediate) {
+                val wv = webViewRef?.get()
+                if (wv?.canGoBack() == true) {
+                    DebugLogger.log(DebugTag.QUEUE, "Navigating back via WebView.goBack() (js=$jsBackResult)")
+                    wv.goBack()
+                    true
+                } else {
+                    false
+                }
             }
         }
         if (wentBack) {
-            humanDelay(1_600L, 2_700L)
+            humanDelay(1_400L, 2_200L)
             val status = readPageStatus()
+            DebugLogger.log(
+                DebugTag.QUEUE,
+                "Returned to ${_uiState.value.currentUrl} (followingOpen=${status.followingOpen}, onProfile=${status.onProfile})",
+            )
             if (status.followingOpen) {
                 evaluateJs(InstagramDomScripts.setSearchTextJs(""))
             }
