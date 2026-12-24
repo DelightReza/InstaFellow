@@ -50,6 +50,11 @@ enum class UnfollowStep {
     COMPLETED,
 }
 
+enum class QueueMode {
+    UNFOLLOW,
+    CANCEL_REQUESTS,
+}
+
 enum class UnfollowOutcome {
     UNFOLLOWED,
     SKIPPED_NOT_FOUND,
@@ -85,6 +90,7 @@ data class UnfollowUiState(
     val activityLog: List<UnfollowLogEntry> = emptyList(),
     val showActivityLog: Boolean = false,
     val maxPerSession: Int = UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
+    val queueMode: QueueMode = QueueMode.UNFOLLOW,
 ) {
     val isRunning: Boolean
         get() = step in setOf(

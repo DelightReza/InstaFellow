@@ -95,6 +95,7 @@ import com.insta.fellow.debug.DebugTag
 import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.theme.AppMonoFontFamily
 import com.insta.fellow.unfollow.InstagramAuthHelper
+import com.insta.fellow.unfollow.QueueMode
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowViewModel
@@ -106,6 +107,7 @@ import kotlinx.coroutines.launch
 fun UnfollowBrowserScreen(
     viewModel: UnfollowViewModel,
     queue: List<String>,
+    queueMode: QueueMode = QueueMode.UNFOLLOW,
     standaloneWebMode: Boolean,
     requestExportMode: Boolean = false,
     isInPipMode: Boolean = false,
@@ -154,7 +156,8 @@ fun UnfollowBrowserScreen(
     var pipBoxHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
-    LaunchedEffect(queue) {
+    LaunchedEffect(queueMode, queue) {
+        viewModel.setQueueMode(queueMode)
         viewModel.syncQueue(queue)
     }
 

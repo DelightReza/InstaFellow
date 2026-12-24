@@ -91,6 +91,23 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         onSaveDisabledAccount = null
     }
 
+    fun setQueueMode(mode: QueueMode) {
+        _uiState.update { state ->
+            if (state.isRunning || state.queueMode == mode) {
+                state
+            } else {
+                state.copy(
+                    queueMode = mode,
+                    unfollowedCount = 0,
+                    skippedCount = 0,
+                    currentUsername = null,
+                    statusDetail = null,
+                    step = if (!InstagramAuthHelper.isLoggedIn()) UnfollowStep.LOGIN_REQUIRED else UnfollowStep.IDLE,
+                )
+            }
+        }
+    }
+
     fun syncQueue(usernames: List<String>) {
         _uiState.update { state ->
             if (state.isRunning) {
@@ -437,8 +454,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             }
 
             _uiState.update { it.copy(currentUsername = target, cooldownSecondsLeft = 0) }
+            val isCancelRequestsMode = state.queueMode == QueueMode.CANCEL_REQUESTS
 
-            if (useDirectProfileFallback) {
+            if (isCancelRequestsMode || useDirectProfileFallback) {
                 val profileUrl = InstagramAuthHelper.buildProfileUrl(target)
                 if (profileUrl == null) {
                     recordOutcome(
@@ -453,7 +471,11 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 }
                 DebugLogger.log(
                     DebugTag.QUEUE,
-                    "Direct profile mode (tablet/desktop): opening $profileUrl",
+                    if (isCancelRequestsMode) {
+                        "Cancel request mode: opening $profileUrl"
+                    } else {
+                        "Direct profile mode (tablet/desktop): opening $profileUrl"
+                    },
                 )
                 _uiState.update { it.copy(step = UnfollowStep.OPENING_USER_PROFILE) }
                 withContext(Dispatchers.Main.immediate) {
@@ -576,7 +598,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                         removeFromSavedDiff = true,
                         markDisabled = true,
                     )
-                    returnToFollowingList()
+                    if (!isCancelRequestsMode) returnToFollowingList()
                     humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                     continue
                 }
@@ -584,15 +606,31 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                     recordOutcome(
                         username = target,
                         outcome = UnfollowOutcome.SKIPPED_ALREADY_UNFOLLOWED,
-                        reason = getString(R.string.reason_already_unfollowed),
+                        reason = if (isCancelRequestsMode) {
+                            getString(R.string.reason_request_already_cancelled)
+                        } else {
+                            getString(R.string.reason_already_unfollowed)
+                        },
                         removeFromSavedDiff = true,
                     )
-                    returnToFollowingList()
+                    if (!isCancelRequestsMode) returnToFollowingList()
                     humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                     continue
                 }
-                "FOLLOWING", "REQUESTED" -> {
-                    // Proceed to unfollow
+                "FOLLOWING" -> {
+                    if (isCancelRequestsMode) {
+                        recordOutcome(
+                            username = target,
+                            outcome = UnfollowOutcome.SKIPPED_ALREADY_UNFOLLOWED,
+                            reason = getString(R.string.reason_request_already_accepted),
+                            removeFromSavedDiff = true,
+                        )
+                        humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
+                        continue
+                    }
+                }
+                "REQUESTED" -> {
+                    // Proceed to unfollow / cancel request
                 }
                 else -> {
                     recordOutcome(
@@ -601,7 +639,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                         reason = getString(R.string.reason_timeout),
                         removeFromSavedDiff = false,
                     )
-                    returnToFollowingList()
+                    if (!isCancelRequestsMode) returnToFollowingList()
                     humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                     continue
                 }
@@ -618,7 +656,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                     reason = getString(R.string.reason_timeout),
                     removeFromSavedDiff = false,
                 )
-                returnToFollowingList()
+                if (!isCancelRequestsMode) returnToFollowingList()
                 humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                 continue
             }
@@ -643,7 +681,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                         reason = getString(R.string.reason_timeout),
                         removeFromSavedDiff = false,
                     )
-                    returnToFollowingList()
+                    if (!isCancelRequestsMode) returnToFollowingList()
                     humanDelay(UnfollowConfig.SHORT_PAUSE_MIN_MS, UnfollowConfig.SHORT_PAUSE_MAX_MS)
                     continue
                 }
@@ -652,16 +690,22 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             humanDelay(800L, 1_500L)
             if (checkStatusForBlockOrLogin()) return
 
-            // Record successful unfollow and remove from saved list
+            // Record successful unfollow / cancelled request and remove from saved list
             recordOutcome(
                 username = target,
                 outcome = UnfollowOutcome.UNFOLLOWED,
-                reason = getString(R.string.reason_unfollowed),
+                reason = if (isCancelRequestsMode) {
+                    getString(R.string.reason_request_cancelled)
+                } else {
+                    getString(R.string.reason_unfollowed)
+                },
                 removeFromSavedDiff = true,
             )
 
-            // Step: Return back to Following list
-            returnToFollowingList()
+            // Step: Return back to Following list (not needed when directly visiting pending requests)
+            if (!isCancelRequestsMode) {
+                returnToFollowingList()
+            }
 
             val updated = _uiState.value
             if (updated.unfollowedCount >= updated.maxPerSession) {

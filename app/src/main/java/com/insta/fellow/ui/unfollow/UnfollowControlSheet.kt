@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.insta.fellow.R
 import com.insta.fellow.ui.theme.AppMonoFontFamily
+import com.insta.fellow.unfollow.QueueMode
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowUiState
@@ -291,7 +292,11 @@ private fun ReadyContent(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.action_start_unfollow),
+                    text = if (state.queueMode == QueueMode.CANCEL_REQUESTS) {
+                        stringResource(R.string.action_start_cancel_requests)
+                    } else {
+                        stringResource(R.string.action_start_unfollow)
+                    },
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

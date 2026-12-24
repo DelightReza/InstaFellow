@@ -40,8 +40,10 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImportExport
+import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Search
@@ -49,8 +51,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -99,6 +103,8 @@ import com.insta.fellow.ui.components.BackupRestoreSheet
 import com.insta.fellow.ui.components.DisabledAccountsSheet
 import com.insta.fellow.ui.components.ExceptionListSheet
 import com.insta.fellow.ui.components.FileUploadCard
+import com.insta.fellow.ui.components.FollowRequestsSheet
+import com.insta.fellow.ui.components.FollowRequestsTab
 import com.insta.fellow.ui.components.GuidesSheet
 import com.insta.fellow.ui.components.OutputBox
 import com.insta.fellow.ui.components.WebIconButton
@@ -124,6 +130,7 @@ fun FollowerCheckerScreen(
     maxPerSession: Int = com.insta.fellow.unfollow.UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
     cooldownBaseSeconds: Int = com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
     onOpenUnfollowBrowser: () -> Unit = {},
+    onOpenCancelRequestsBrowser: () -> Unit = {},
     onOpenWebBrowser: () -> Unit = {},
     onOpenRequestExport: () -> Unit = {},
     onBackupRestored: () -> Unit = {},
@@ -144,6 +151,9 @@ fun FollowerCheckerScreen(
     var pendingBackupImport by remember { mutableStateOf<AppBackupData?>(null) }
     var showGuidesSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
+    var showRequestsSheet by remember { mutableStateOf(false) }
+    var pendingExportList by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingExportFilename by remember { mutableStateOf("list.txt") }
     var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.diff == null) {
@@ -156,6 +166,9 @@ fun FollowerCheckerScreen(
     val clipboardLabel = stringResource(R.string.clipboard_label)
     val defaultExportFilename = stringResource(R.string.default_export_filename)
     val defaultBackupFilename = stringResource(R.string.backup_default_filename)
+    val defaultPendingFilename = stringResource(R.string.default_pending_filename)
+    val defaultRecentFilename = stringResource(R.string.default_recent_filename)
+    val defaultRecentlyUnfollowedFilename = stringResource(R.string.default_recently_unfollowed_filename)
 
     val followersPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -196,6 +209,22 @@ fun FollowerCheckerScreen(
             viewModel.parseBackupFromUri(uri) { parsed ->
                 pendingBackupImport = parsed
             }
+        }
+    }
+
+    val zipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onZipSelected(uri)
+        }
+    }
+
+    val requestListExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri != null && pendingExportList.isNotEmpty()) {
+            viewModel.saveUserListToUri(uri, pendingExportList, pendingExportFilename)
         }
     }
 
@@ -427,6 +456,25 @@ fun FollowerCheckerScreen(
                                     ),
                                 )
                             }
+                            val pendingCount = uiState.pendingFollowRequests.size
+                            add(
+                                ToolGridItem(
+                                    label = if (pendingCount > 0) {
+                                        stringResource(R.string.action_requests_count, pendingCount)
+                                    } else {
+                                        stringResource(R.string.action_requests)
+                                    },
+                                    icon = Icons.Rounded.PersonAddAlt1,
+                                    iconTint = if (pendingCount > 0) {
+                                        colors.onSecondaryContainer
+                                    } else {
+                                        colors.primary
+                                    },
+                                    selected = pendingCount > 0,
+                                    testTag = "home_follow_requests_button",
+                                    onClick = { showRequestsSheet = true },
+                                ),
+                            )
                             add(
                                 ToolGridItem(
                                     label = stringResource(R.string.action_backup),
@@ -506,6 +554,44 @@ fun FollowerCheckerScreen(
                                     )
                                 }
                             }
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                zipPicker.launch(
+                                    arrayOf(
+                                        "application/zip",
+                                        "application/x-zip-compressed",
+                                        "application/octet-stream",
+                                        "*/*",
+                                    ),
+                                )
+                            },
+                            enabled = !uiState.isImportingZip,
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("import_zip_button"),
+                        ) {
+                            if (uiState.isImportingZip) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderZip,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.action_import_zip),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
                         }
 
                         Column(
@@ -866,6 +952,7 @@ fun FollowerCheckerScreen(
             nonFollowersCount = uiState.diff?.size ?: 0,
             exceptionsCount = uiState.exceptionList.size,
             deletedCount = uiState.disabledAccounts.size,
+            pendingRequestsCount = uiState.pendingFollowRequests.size,
             activityLogCount = activityLog.size,
             maxPerSession = maxPerSession,
             cooldownBaseSeconds = cooldownBaseSeconds,
@@ -881,6 +968,43 @@ fun FollowerCheckerScreen(
         )
     }
 
+    if (showRequestsSheet) {
+        FollowRequestsSheet(
+            pendingRequests = uiState.pendingFollowRequests,
+            recentRequests = uiState.recentFollowRequests,
+            recentlyUnfollowed = uiState.recentlyUnfollowed,
+            copiedUsername = uiState.copiedUsername,
+            onCancelPendingQueue = onOpenCancelRequestsBrowser,
+            onOpenProfile = { username -> openUrl("https://www.instagram.com/$username/") },
+            onCopyUsername = copyUsername,
+            onRemoveItem = { tab, username ->
+                when (tab) {
+                    FollowRequestsTab.PENDING -> viewModel.removePendingRequestByUsername(username)
+                    FollowRequestsTab.RECENT -> viewModel.removeRecentRequestByUsername(username)
+                    FollowRequestsTab.UNFOLLOWED -> viewModel.removeRecentlyUnfollowedByUsername(username)
+                }
+            },
+            onExportTab = { tab, items ->
+                val filename = when (tab) {
+                    FollowRequestsTab.PENDING -> defaultPendingFilename
+                    FollowRequestsTab.RECENT -> defaultRecentFilename
+                    FollowRequestsTab.UNFOLLOWED -> defaultRecentlyUnfollowedFilename
+                }
+                pendingExportList = items
+                pendingExportFilename = filename
+                requestListExportLauncher.launch(filename)
+            },
+            onClearTab = { tab ->
+                when (tab) {
+                    FollowRequestsTab.PENDING -> viewModel.clearPendingFollowRequests()
+                    FollowRequestsTab.RECENT -> viewModel.clearRecentFollowRequests()
+                    FollowRequestsTab.UNFOLLOWED -> viewModel.clearRecentlyUnfollowed()
+                }
+            },
+            onDismiss = { showRequestsSheet = false },
+        )
+    }
+
     pendingBackupImport?.let { backupData ->
         AlertDialog(
             onDismissRequest = { pendingBackupImport = null },
@@ -888,10 +1012,11 @@ fun FollowerCheckerScreen(
             text = {
                 Text(
                     stringResource(
-                        R.string.backup_import_dialog_summary,
+                        R.string.backup_import_dialog_summary_ext,
                         backupData.nonFollowers.size,
                         backupData.exceptionList.size,
                         backupData.disabledAccounts.size,
+                        backupData.pendingFollowRequests.size,
                         backupData.activityLog.size,
                         backupData.maxPerSession,
                         backupData.cooldownBaseSeconds,

@@ -143,6 +143,54 @@ class DiffCacheRepository(context: Context) {
         prefs.edit { remove(KEY_EXCEPTION_LIST) }
     }
 
+    fun loadPendingFollowRequests(): List<String> = loadUsernameList(KEY_PENDING_REQUESTS)
+
+    fun savePendingFollowRequests(usernames: List<String>) = saveUsernameList(KEY_PENDING_REQUESTS, usernames)
+
+    fun clearPendingFollowRequests() {
+        prefs.edit { remove(KEY_PENDING_REQUESTS) }
+    }
+
+    fun loadRecentFollowRequests(): List<String> = loadUsernameList(KEY_RECENT_REQUESTS)
+
+    fun saveRecentFollowRequests(usernames: List<String>) = saveUsernameList(KEY_RECENT_REQUESTS, usernames)
+
+    fun clearRecentFollowRequests() {
+        prefs.edit { remove(KEY_RECENT_REQUESTS) }
+    }
+
+    fun loadRecentlyUnfollowed(): List<String> = loadUsernameList(KEY_RECENTLY_UNFOLLOWED)
+
+    fun saveRecentlyUnfollowed(usernames: List<String>) = saveUsernameList(KEY_RECENTLY_UNFOLLOWED, usernames)
+
+    fun clearRecentlyUnfollowed() {
+        prefs.edit { remove(KEY_RECENTLY_UNFOLLOWED) }
+    }
+
+    private fun loadUsernameList(key: String): List<String> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        return try {
+            val element = Json.parseToJsonElement(raw)
+            if (element is JsonArray && element.all { it is JsonPrimitive && it.isString }) {
+                element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    .distinctBy { it.lowercase() }
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveUsernameList(key: String, usernames: List<String>) {
+        val unique = usernames
+            .map { it.trim().removePrefix("@") }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+        val array = JsonArray(unique.map { JsonPrimitive(it) })
+        prefs.edit { putString(key, Json.encodeToString(array)) }
+    }
+
     fun loadCooldownBaseSec(): Int {
         val stored = prefs.getInt(
             KEY_COOLDOWN_BASE_SEC,
@@ -182,6 +230,9 @@ class DiffCacheRepository(context: Context) {
             nonFollowers = loadDiff().orEmpty(),
             exceptionList = loadExceptionList(),
             disabledAccounts = loadDisabledAccounts(),
+            pendingFollowRequests = loadPendingFollowRequests(),
+            recentFollowRequests = loadRecentFollowRequests(),
+            recentlyUnfollowed = loadRecentlyUnfollowed(),
             activityLog = loadActivityLog(),
             cooldownBaseSeconds = loadCooldownBaseSec(),
             maxPerSession = loadMaxPerSession(),
@@ -201,6 +252,9 @@ class DiffCacheRepository(context: Context) {
         }
         saveExceptionList(target.exceptionList)
         saveDisabledAccounts(target.disabledAccounts)
+        savePendingFollowRequests(target.pendingFollowRequests)
+        saveRecentFollowRequests(target.recentFollowRequests)
+        saveRecentlyUnfollowed(target.recentlyUnfollowed)
         saveActivityLog(target.activityLog)
         saveCooldownBaseSec(target.cooldownBaseSeconds)
         saveMaxPerSession(target.maxPerSession)
@@ -212,6 +266,9 @@ class DiffCacheRepository(context: Context) {
         private const val KEY_ACTIVITY_LOG = "igfollowers_activity_log"
         private const val KEY_DISABLED_ACCOUNTS = "igfollowers_disabled_accounts"
         private const val KEY_EXCEPTION_LIST = "igfollowers_exception_list"
+        private const val KEY_PENDING_REQUESTS = "igfollowers_pending_requests"
+        private const val KEY_RECENT_REQUESTS = "igfollowers_recent_requests"
+        private const val KEY_RECENTLY_UNFOLLOWED = "igfollowers_recently_unfollowed"
         private const val KEY_COOLDOWN_BASE_SEC = "igfollowers_cooldown_base_sec"
         private const val KEY_MAX_PER_SESSION = "igfollowers_max_per_session"
         private const val MAX_LOG_ENTRIES = 250

@@ -219,4 +219,37 @@
     <string name="backup_import_dialog_summary">Found %1$d non-followers, %2$d exceptions, %3$d deleted/unavailable, and %4$d log entries (max %5$d/session, %6$ds cooldown).</string>
     <string name="action_merge">Merge</string>
     <string name="action_replace">Replace All</string>
+
+    <!-- Direct ZIP Import -->
+    <string name="action_import_zip">Import Instagram .zip</string>
+    <string name="error_zip_import">No supported Instagram export files found inside this .zip file.</string>
+    <string name="zip_imported_summary">Imported from %1$s (%2$s)</string>
+    <string name="zip_part_followers">%1$d followers</string>
+    <string name="zip_part_following">%1$d following</string>
+    <string name="zip_part_pending">%1$d pending</string>
+    <string name="zip_part_recent">%1$d recent</string>
+    <string name="zip_part_unfollowed">%1$d unfollowed</string>
+
+    <!-- Follow Requests Sheet & Cancel Queue -->
+    <string name="action_requests">Requests</string>
+    <string name="action_requests_count">Requests (%1$d)</string>
+    <string name="follow_requests_title">Follow Requests</string>
+    <string name="tab_pending_requests">Pending</string>
+    <string name="tab_recent_requests">Recent</string>
+    <string name="tab_recently_unfollowed">Unfollowed</string>
+    <string name="follow_requests_pending_desc">Follow requests you sent that are still waiting for approval. Open any profile or run the queue to cancel them safely.</string>
+    <string name="follow_requests_recent_desc">Follow requests sent recently from your Instagram export.</string>
+    <string name="follow_requests_unfollowed_desc">Profiles you recently unfollowed according to your Instagram export.</string>
+    <string name="follow_requests_empty_hint">Nothing saved here yet. Tap \"Import Instagram .zip\" on the home screen to load these lists automatically.</string>
+    <string name="action_cancel_pending_requests">Cancel Pending Requests (%1$d)</string>
+    <string name="action_start_cancel_requests">Start Cancel Queue</string>
+    <string name="action_export_short">Export .txt</string>
+    <string name="default_pending_filename">pending_follow_requests.txt</string>
+    <string name="default_recent_filename">recent_follow_requests.txt</string>
+    <string name="default_recently_unfollowed_filename">recently_unfollowed_profiles.txt</string>
+    <string name="reason_request_cancelled">Follow request cancelled and removed from list</string>
+    <string name="reason_request_already_accepted">Already accepted (now following — skipped safely)</string>
+    <string name="reason_request_already_cancelled">Request already cancelled or declined</string>
+    <string name="backup_stat_pending">Pending Follow Requests</string>
+    <string name="backup_import_dialog_summary_ext">Found %1$d non-followers, %2$d exceptions, %3$d deleted/unavailable, %4$d pending requests, and %5$d log entries (max %6$d/session, %7$ds cooldown).</string>
 </resources>

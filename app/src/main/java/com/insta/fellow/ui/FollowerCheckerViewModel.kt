@@ -11,6 +11,7 @@ import com.insta.fellow.data.AppBackupCodec
 import com.insta.fellow.data.AppBackupData
 import com.insta.fellow.data.DiffCacheRepository
 import com.insta.fellow.logic.FollowsLogic
+import com.insta.fellow.logic.InstagramZipImporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,6 +41,9 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             diff = cacheRepository.loadDiff(),
             disabledAccounts = cacheRepository.loadDisabledAccounts(),
             exceptionList = cacheRepository.loadExceptionList(),
+            pendingFollowRequests = cacheRepository.loadPendingFollowRequests(),
+            recentFollowRequests = cacheRepository.loadRecentFollowRequests(),
+            recentlyUnfollowed = cacheRepository.loadRecentlyUnfollowed(),
         ),
     )
     val uiState: StateFlow<FollowerCheckerUiState> = _uiState.asStateFlow()
@@ -104,6 +108,111 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         updateSlot(slot) { UploadSlotState() }
     }
 
+    fun onZipSelected(uri: Uri) {
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+        _uiState.update { it.copy(isImportingZip = true, compareError = null) }
+
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val zipName = queryDisplayName(resolver, uri)?.ifBlank { "export.zip" } ?: "export.zip"
+                    val input = resolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Unable to open zip file")
+                    val parsed = input.use { stream -> InstagramZipImporter.parseZip(stream) }
+                    zipName to parsed
+                }
+            }
+
+            result.onSuccess { (zipName, parsed) ->
+                if (parsed.pendingFollowRequests.isNotEmpty()) {
+                    cacheRepository.savePendingFollowRequests(parsed.pendingFollowRequests)
+                }
+                if (parsed.recentFollowRequests.isNotEmpty()) {
+                    cacheRepository.saveRecentFollowRequests(parsed.recentFollowRequests)
+                }
+                if (parsed.recentlyUnfollowed.isNotEmpty()) {
+                    cacheRepository.saveRecentlyUnfollowed(parsed.recentlyUnfollowed)
+                }
+
+                _uiState.update { state ->
+                    state.copy(
+                        followers = if (parsed.hasFollowersFile) {
+                            UploadSlotState(
+                                usernames = parsed.followers,
+                                displayName = zipName,
+                                error = null,
+                                isLoading = false,
+                            )
+                        } else {
+                            state.followers
+                        },
+                        following = if (parsed.hasFollowingFile) {
+                            UploadSlotState(
+                                usernames = parsed.following,
+                                displayName = zipName,
+                                error = null,
+                                isLoading = false,
+                            )
+                        } else {
+                            state.following
+                        },
+                        pendingFollowRequests = if (parsed.pendingFollowRequests.isNotEmpty()) {
+                            parsed.pendingFollowRequests
+                        } else {
+                            state.pendingFollowRequests
+                        },
+                        recentFollowRequests = if (parsed.recentFollowRequests.isNotEmpty()) {
+                            parsed.recentFollowRequests
+                        } else {
+                            state.recentFollowRequests
+                        },
+                        recentlyUnfollowed = if (parsed.recentlyUnfollowed.isNotEmpty()) {
+                            parsed.recentlyUnfollowed
+                        } else {
+                            state.recentlyUnfollowed
+                        },
+                        isImportingZip = false,
+                    )
+                }
+
+                if (parsed.hasFollowersFile && parsed.hasFollowingFile) {
+                    compare()
+                }
+
+                val parts = buildList {
+                    if (parsed.hasFollowersFile) {
+                        add(app.getString(R.string.zip_part_followers, parsed.followers.size))
+                    }
+                    if (parsed.hasFollowingFile) {
+                        add(app.getString(R.string.zip_part_following, parsed.following.size))
+                    }
+                    if (parsed.pendingFollowRequests.isNotEmpty()) {
+                        add(app.getString(R.string.zip_part_pending, parsed.pendingFollowRequests.size))
+                    }
+                    if (parsed.recentFollowRequests.isNotEmpty()) {
+                        add(app.getString(R.string.zip_part_recent, parsed.recentFollowRequests.size))
+                    }
+                    if (parsed.recentlyUnfollowed.isNotEmpty()) {
+                        add(app.getString(R.string.zip_part_unfollowed, parsed.recentlyUnfollowed.size))
+                    }
+                }
+                _messages.emit(
+                    UiMessage.Text(
+                        app.getString(
+                            R.string.zip_imported_summary,
+                            zipName,
+                            parts.joinToString(", "),
+                        ),
+                    ),
+                )
+            }.onFailure {
+                _uiState.update { it.copy(isImportingZip = false) }
+                _messages.emit(UiMessage.Text(app.getString(R.string.error_zip_import)))
+            }
+        }
+    }
+
     fun compare() {
         val current = _uiState.value
         val followers = current.followers.usernames
@@ -159,6 +268,9 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             FollowerCheckerUiState(
                 disabledAccounts = state.disabledAccounts,
                 exceptionList = state.exceptionList,
+                pendingFollowRequests = state.pendingFollowRequests,
+                recentFollowRequests = state.recentFollowRequests,
+                recentlyUnfollowed = state.recentlyUnfollowed,
             )
         }
     }
@@ -280,6 +392,48 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    fun removePendingRequestByUsername(username: String) {
+        _uiState.update { state ->
+            val next = state.pendingFollowRequests.filterNot { it.equals(username, ignoreCase = true) }
+            if (next.size == state.pendingFollowRequests.size) return@update state
+            cacheRepository.savePendingFollowRequests(next)
+            state.copy(pendingFollowRequests = next)
+        }
+    }
+
+    fun removeRecentRequestByUsername(username: String) {
+        _uiState.update { state ->
+            val next = state.recentFollowRequests.filterNot { it.equals(username, ignoreCase = true) }
+            if (next.size == state.recentFollowRequests.size) return@update state
+            cacheRepository.saveRecentFollowRequests(next)
+            state.copy(recentFollowRequests = next)
+        }
+    }
+
+    fun removeRecentlyUnfollowedByUsername(username: String) {
+        _uiState.update { state ->
+            val next = state.recentlyUnfollowed.filterNot { it.equals(username, ignoreCase = true) }
+            if (next.size == state.recentlyUnfollowed.size) return@update state
+            cacheRepository.saveRecentlyUnfollowed(next)
+            state.copy(recentlyUnfollowed = next)
+        }
+    }
+
+    fun clearPendingFollowRequests() {
+        cacheRepository.clearPendingFollowRequests()
+        _uiState.update { it.copy(pendingFollowRequests = emptyList()) }
+    }
+
+    fun clearRecentFollowRequests() {
+        cacheRepository.clearRecentFollowRequests()
+        _uiState.update { it.copy(recentFollowRequests = emptyList()) }
+    }
+
+    fun clearRecentlyUnfollowed() {
+        cacheRepository.clearRecentlyUnfollowed()
+        _uiState.update { it.copy(recentlyUnfollowed = emptyList()) }
+    }
+
     fun onUsernameCopied(username: String) {
         _uiState.update { it.copy(copiedUsername = username) }
         copyResetJob?.cancel()
@@ -297,6 +451,14 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
 
     fun saveDiffToUri(uri: Uri) {
         val currentDiff = _uiState.value.diff ?: return
+        saveUserListToUri(
+            uri = uri,
+            usernames = currentDiff,
+            fallbackName = getApplication<Application>().getString(R.string.default_export_filename),
+        )
+    }
+
+    fun saveUserListToUri(uri: Uri, usernames: List<String>, fallbackName: String) {
         val app = getApplication<Application>()
         val resolver = app.contentResolver
 
@@ -304,10 +466,10 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     resolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(currentDiff.joinToString("\n").toByteArray(StandardCharsets.UTF_8))
+                        stream.write(usernames.joinToString("\n").toByteArray(StandardCharsets.UTF_8))
                         stream.flush()
                     } ?: error("Output stream unavailable")
-                    queryDisplayName(resolver, uri) ?: app.getString(R.string.default_export_filename)
+                    queryDisplayName(resolver, uri) ?: fallbackName
                 }
             }
 
@@ -372,6 +534,9 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
                 diff = cacheRepository.loadDiff(),
                 disabledAccounts = cacheRepository.loadDisabledAccounts(),
                 exceptionList = cacheRepository.loadExceptionList(),
+                pendingFollowRequests = cacheRepository.loadPendingFollowRequests(),
+                recentFollowRequests = cacheRepository.loadRecentFollowRequests(),
+                recentlyUnfollowed = cacheRepository.loadRecentlyUnfollowed(),
                 excludedFromLastCompare = 0,
                 exceptionsExcludedFromLastCompare = 0,
                 compareError = null,

@@ -21,6 +21,9 @@ data class AppBackupData(
     val nonFollowers: List<String> = emptyList(),
     val exceptionList: List<String> = emptyList(),
     val disabledAccounts: List<String> = emptyList(),
+    val pendingFollowRequests: List<String> = emptyList(),
+    val recentFollowRequests: List<String> = emptyList(),
+    val recentlyUnfollowed: List<String> = emptyList(),
     val activityLog: List<UnfollowLogEntry> = emptyList(),
     val cooldownBaseSeconds: Int = UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
     val maxPerSession: Int = UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
@@ -43,6 +46,9 @@ object AppBackupCodec {
         "nonFollowers",
         "exceptionList",
         "disabledAccounts",
+        "pendingFollowRequests",
+        "recentFollowRequests",
+        "recentlyUnfollowed",
         "activityLog",
         "cooldownBaseSeconds",
         "maxPerSession",
@@ -55,6 +61,9 @@ object AppBackupCodec {
             put("nonFollowers", JsonArray(cleanUsernames(data.nonFollowers).map { JsonPrimitive(it) }))
             put("exceptionList", JsonArray(cleanUsernames(data.exceptionList).map { JsonPrimitive(it) }))
             put("disabledAccounts", JsonArray(cleanUsernames(data.disabledAccounts).map { JsonPrimitive(it) }))
+            put("pendingFollowRequests", JsonArray(cleanUsernames(data.pendingFollowRequests).map { JsonPrimitive(it) }))
+            put("recentFollowRequests", JsonArray(cleanUsernames(data.recentFollowRequests).map { JsonPrimitive(it) }))
+            put("recentlyUnfollowed", JsonArray(cleanUsernames(data.recentlyUnfollowed).map { JsonPrimitive(it) }))
             put(
                 "activityLog",
                 JsonArray(
@@ -108,6 +117,9 @@ object AppBackupCodec {
         val nonFollowers = readUsernameArray(obj["nonFollowers"])
         val exceptionList = readUsernameArray(obj["exceptionList"])
         val disabledAccounts = readUsernameArray(obj["disabledAccounts"])
+        val pendingFollowRequests = readUsernameArray(obj["pendingFollowRequests"])
+        val recentFollowRequests = readUsernameArray(obj["recentFollowRequests"])
+        val recentlyUnfollowed = readUsernameArray(obj["recentlyUnfollowed"])
         val activityLog = readActivityLog(obj["activityLog"])
 
         val cooldown = ((obj["cooldownBaseSeconds"] as? JsonPrimitive)?.intOrNull
@@ -125,6 +137,9 @@ object AppBackupCodec {
             nonFollowers = nonFollowers,
             exceptionList = exceptionList,
             disabledAccounts = disabledAccounts,
+            pendingFollowRequests = pendingFollowRequests,
+            recentFollowRequests = recentFollowRequests,
+            recentlyUnfollowed = recentlyUnfollowed,
             activityLog = activityLog,
             cooldownBaseSeconds = cooldown,
             maxPerSession = maxPerSession,
@@ -137,6 +152,10 @@ object AppBackupCodec {
         val excludedLower = (mergedExceptions + mergedDisabled).mapTo(HashSet()) { it.lowercase() }
         val mergedNonFollowers = cleanUsernames(existing.nonFollowers + incoming.nonFollowers)
             .filterNot { it.lowercase() in excludedLower }
+        val mergedPending = cleanUsernames(existing.pendingFollowRequests + incoming.pendingFollowRequests)
+            .filterNot { it.lowercase() in mergedDisabled.mapTo(HashSet()) { d -> d.lowercase() } }
+        val mergedRecent = cleanUsernames(incoming.recentFollowRequests + existing.recentFollowRequests)
+        val mergedRecentlyUnfollowed = cleanUsernames(incoming.recentlyUnfollowed + existing.recentlyUnfollowed)
 
         val mergedLog = (incoming.activityLog + existing.activityLog)
             .distinctBy { "${it.username.lowercase()}|${it.outcome.name}|${it.timestampMs}" }
@@ -149,6 +168,9 @@ object AppBackupCodec {
             nonFollowers = mergedNonFollowers,
             exceptionList = mergedExceptions,
             disabledAccounts = mergedDisabled,
+            pendingFollowRequests = mergedPending,
+            recentFollowRequests = mergedRecent,
+            recentlyUnfollowed = mergedRecentlyUnfollowed,
             activityLog = mergedLog,
             cooldownBaseSeconds = incoming.cooldownBaseSeconds.coerceIn(
                 UnfollowConfig.COOLDOWN_BASE_MIN_SEC,

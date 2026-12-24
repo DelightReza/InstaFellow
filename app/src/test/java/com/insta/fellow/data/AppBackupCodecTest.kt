@@ -18,6 +18,9 @@ class AppBackupCodecTest {
             nonFollowers = listOf("alpha_user", "beta.user"),
             exceptionList = listOf("best_friend"),
             disabledAccounts = listOf("deleted_acct"),
+            pendingFollowRequests = listOf("pending_one", "pending_two"),
+            recentFollowRequests = listOf("recent_one"),
+            recentlyUnfollowed = listOf("gone_one"),
             activityLog = listOf(
                 UnfollowLogEntry("alpha_user", UnfollowOutcome.UNFOLLOWED, "Done", 200L),
                 UnfollowLogEntry("blocked_acct", UnfollowOutcome.SKIPPED_TIMEOUT, "Timed out", 100L),
@@ -33,6 +36,9 @@ class AppBackupCodecTest {
         assertEquals(original.nonFollowers, decoded.nonFollowers)
         assertEquals(original.exceptionList, decoded.exceptionList)
         assertEquals(original.disabledAccounts, decoded.disabledAccounts)
+        assertEquals(original.pendingFollowRequests, decoded.pendingFollowRequests)
+        assertEquals(original.recentFollowRequests, decoded.recentFollowRequests)
+        assertEquals(original.recentlyUnfollowed, decoded.recentlyUnfollowed)
         assertEquals(original.activityLog, decoded.activityLog)
         assertEquals(12, decoded.cooldownBaseSeconds)
         assertEquals(35, decoded.maxPerSession)

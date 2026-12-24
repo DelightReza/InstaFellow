@@ -22,6 +22,7 @@ import com.insta.fellow.ui.FollowerCheckerScreen
 import com.insta.fellow.ui.FollowerCheckerViewModel
 import com.insta.fellow.ui.theme.FollowerCheckerTheme
 import com.insta.fellow.ui.unfollow.UnfollowBrowserScreen
+import com.insta.fellow.unfollow.QueueMode
 import com.insta.fellow.unfollow.UnfollowViewModel
 
 private enum class AppDestination {
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
                 var destination by rememberSaveable { mutableStateOf(AppDestination.CHECKER) }
                 var standaloneWebMode by rememberSaveable { mutableStateOf(false) }
                 var requestExportMode by rememberSaveable { mutableStateOf(false) }
+                var queueMode by rememberSaveable { mutableStateOf(QueueMode.UNFOLLOW) }
 
                 val pipSupported = canEnterPip()
                 val autoPip = destination == AppDestination.UNFOLLOW_BROWSER && unfollowState.isRunning
@@ -84,18 +86,28 @@ class MainActivity : ComponentActivity() {
                             onOpenUnfollowBrowser = {
                                 standaloneWebMode = false
                                 requestExportMode = false
+                                queueMode = QueueMode.UNFOLLOW
+                                unfollowViewModel.refreshAuthState()
+                                destination = AppDestination.UNFOLLOW_BROWSER
+                            },
+                            onOpenCancelRequestsBrowser = {
+                                standaloneWebMode = false
+                                requestExportMode = false
+                                queueMode = QueueMode.CANCEL_REQUESTS
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
                             onOpenWebBrowser = {
                                 standaloneWebMode = true
                                 requestExportMode = false
+                                queueMode = QueueMode.UNFOLLOW
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
                             onOpenRequestExport = {
                                 standaloneWebMode = true
                                 requestExportMode = true
+                                queueMode = QueueMode.UNFOLLOW
                                 unfollowViewModel.refreshAuthState()
                                 destination = AppDestination.UNFOLLOW_BROWSER
                             },
@@ -105,7 +117,12 @@ class MainActivity : ComponentActivity() {
                         )
                         AppDestination.UNFOLLOW_BROWSER -> UnfollowBrowserScreen(
                             viewModel = unfollowViewModel,
-                            queue = checkerState.diff.orEmpty(),
+                            queue = if (queueMode == QueueMode.CANCEL_REQUESTS) {
+                                checkerState.pendingFollowRequests
+                            } else {
+                                checkerState.diff.orEmpty()
+                            },
+                            queueMode = queueMode,
                             standaloneWebMode = standaloneWebMode,
                             requestExportMode = requestExportMode,
                             isInPipMode = inPipModeState.value,
@@ -115,7 +132,11 @@ class MainActivity : ComponentActivity() {
                                 updatePipAspectRatio(widthPx, heightPx)
                             },
                             onRemoveAccountFromDiff = { username ->
-                                checkerViewModel.removeAccountByUsername(username)
+                                if (queueMode == QueueMode.CANCEL_REQUESTS) {
+                                    checkerViewModel.removePendingRequestByUsername(username)
+                                } else {
+                                    checkerViewModel.removeAccountByUsername(username)
+                                }
                             },
                             onMarkDisabledAccount = { username ->
                                 checkerViewModel.markDisabledAccount(username)

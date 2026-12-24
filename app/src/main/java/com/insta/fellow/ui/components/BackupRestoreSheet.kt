@@ -42,6 +42,7 @@ fun BackupRestoreSheet(
     nonFollowersCount: Int,
     exceptionsCount: Int,
     deletedCount: Int,
+    pendingRequestsCount: Int = 0,
     activityLogCount: Int,
     maxPerSession: Int,
     cooldownBaseSeconds: Int,
@@ -128,6 +129,11 @@ fun BackupRestoreSheet(
                     BackupStatRow(
                         label = stringResource(R.string.backup_stat_deleted),
                         value = deletedCount.toString(),
+                    )
+                    HorizontalDivider(color = colors.outlineVariant)
+                    BackupStatRow(
+                        label = stringResource(R.string.backup_stat_pending),
+                        value = pendingRequestsCount.toString(),
                     )
                     HorizontalDivider(color = colors.outlineVariant)
                     BackupStatRow(

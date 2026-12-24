@@ -20,6 +20,10 @@ data class FollowerCheckerUiState(
     val excludedFromLastCompare: Int = 0,
     val exceptionList: List<String> = emptyList(),
     val exceptionsExcludedFromLastCompare: Int = 0,
+    val pendingFollowRequests: List<String> = emptyList(),
+    val recentFollowRequests: List<String> = emptyList(),
+    val recentlyUnfollowed: List<String> = emptyList(),
+    val isImportingZip: Boolean = false,
     val compareError: String? = null,
     val copiedUsername: String? = null,
 ) {
