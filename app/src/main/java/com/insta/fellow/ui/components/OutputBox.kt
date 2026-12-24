@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GroupOff
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,10 @@ fun OutputBox(
     onAddException: (String) -> Unit = {},
     onRemoveAccount: (Int) -> Unit,
     emptyMessage: String? = null,
+    showExceptionAction: Boolean = true,
+    emptyIcon: ImageVector = Icons.Rounded.GroupOff,
+    boxTestTag: String = "results_output_box",
+    tagPrefix: String = "",
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -56,7 +61,7 @@ fun OutputBox(
     OutlinedCard(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("results_output_box"),
+            .testTag(boxTestTag),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLowest),
         border = BorderStroke(1.dp, colors.outlineVariant),
@@ -84,7 +89,7 @@ fun OutputBox(
                         modifier = Modifier
                             .clickable { onOpenProfile(username) }
                             .semantics { contentDescription = openProfileCd }
-                            .testTag("result_row_$index"),
+                            .testTag("${tagPrefix}result_row_$index"),
                         colors = ListItemDefaults.colors(
                             containerColor = colors.surfaceContainerLowest,
                         ),
@@ -103,7 +108,7 @@ fun OutputBox(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = { onCopyUsername(username) },
-                                    modifier = Modifier.testTag("copy_button_$index"),
+                                    modifier = Modifier.testTag("${tagPrefix}copy_button_$index"),
                                 ) {
                                     Icon(
                                         imageVector = if (isCopied) {
@@ -117,21 +122,23 @@ fun OutputBox(
                                     )
                                 }
 
-                                IconButton(
-                                    onClick = { onAddException(username) },
-                                    modifier = Modifier.testTag("exception_button_$index"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Shield,
-                                        contentDescription = exceptionCd,
-                                        tint = colors.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                if (showExceptionAction) {
+                                    IconButton(
+                                        onClick = { onAddException(username) },
+                                        modifier = Modifier.testTag("${tagPrefix}exception_button_$index"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Shield,
+                                            contentDescription = exceptionCd,
+                                            tint = colors.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
 
                                 IconButton(
                                     onClick = { onRemoveAccount(index) },
-                                    modifier = Modifier.testTag("remove_button_$index"),
+                                    modifier = Modifier.testTag("${tagPrefix}remove_button_$index"),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -158,7 +165,7 @@ fun OutputBox(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.GroupOff,
+                    imageVector = emptyIcon,
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(28.dp),

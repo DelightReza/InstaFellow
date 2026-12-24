@@ -182,7 +182,16 @@
     <string name="cd_open_guides">Open guides and tutorial</string>
     <string name="guides_sheet_title">Guides &amp; Info</string>
     <string name="section_import_title">Import Exports</string>
-    <string name="section_results_title">Results</string>
+    <string name="section_import_zip_desc">Load followers, following, and follow requests from your Instagram .zip export.</string>
+    <string name="section_manual_files_title">Followers &amp; Following</string>
+    <string name="section_manual_files_desc">Or load HTML or JSON export files individually.</string>
+    <string name="section_results_title">Non-Followers Results</string>
+    <string name="section_pending_results_title">Pending Requests Results</string>
+    <string name="pending_results_empty_hint">Import a .zip or upload a pending follow requests HTML/JSON file to see accounts here.</string>
+    <string name="search_pending_hint">Filter pending by @username</string>
+    <string name="action_cancel_pending_button">Cancel Pending Requests</string>
+    <string name="action_view_all_request_tabs">View All Tabs</string>
+    <string name="follow_requests_secondary_stats">%1$d recent \u2022 %2$d unfollowed</string>
     <string name="account_count_one">1 account</string>
     <string name="account_count_many">%1$d accounts</string>
     <string name="results_empty_hint">Upload both exports above and tap Compare to see who doesn\'t follow you back.</string>
@@ -240,8 +249,17 @@
     <string name="follow_requests_pending_desc">Follow requests you sent that are still waiting for approval. Open any profile or run the queue to cancel them safely.</string>
     <string name="follow_requests_recent_desc">Follow requests sent recently from your Instagram export.</string>
     <string name="follow_requests_unfollowed_desc">Profiles you recently unfollowed according to your Instagram export.</string>
-    <string name="follow_requests_empty_hint">Nothing saved here yet. Tap \"Import Instagram .zip\" on the home screen to load these lists automatically.</string>
+    <string name="follow_requests_empty_hint">Nothing saved yet. Import a .zip above or upload pending, recent, or unfollowed HTML/JSON files.</string>
+    <string name="action_upload_requests_file">Upload HTML or JSON</string>
+    <string name="requests_imported_summary">Loaded from %1$s (%2$s)</string>
+    <string name="error_requests_no_accounts">No valid accounts found in the selected file(s).</string>
+    <string name="error_wrong_request_file">Please select a follow requests or recently unfollowed file.</string>
     <string name="action_cancel_pending_requests">Cancel Pending Requests (%1$d)</string>
+    <string name="action_view_requests">View Requests</string>
+    <string name="action_cancel_requests_short">Cancel Requests</string>
+    <string name="pending_requests_badge_one">1 pending</string>
+    <string name="pending_requests_badge_many">%1$d pending</string>
+    <string name="follow_requests_card_stats">%1$d pending \u2022 %2$d recent \u2022 %3$d unfollowed</string>
     <string name="action_start_cancel_requests">Start Cancel Queue</string>
     <string name="action_export_short">Export .txt</string>
     <string name="default_pending_filename">pending_follow_requests.txt</string>
@@ -252,4 +270,9 @@
     <string name="reason_request_already_cancelled">Request already cancelled or declined</string>
     <string name="backup_stat_pending">Pending Follow Requests</string>
     <string name="backup_import_dialog_summary_ext">Found %1$d non-followers, %2$d exceptions, %3$d deleted/unavailable, %4$d pending requests, and %5$d log entries (max %6$d/session, %7$ds cooldown).</string>
+
+    <!-- WebView Export Downloads & Popups -->
+    <string name="msg_download_started">Downloading %1$s\u2026</string>
+    <string name="msg_download_failed">Could not start download in app — opening in browser.</string>
+    <string name="cd_close_popup">Close verification window</string>
 </resources>

@@ -213,6 +213,141 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    fun onFollowRequestFilesSelected(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+        _uiState.update { it.copy(isImportingRequests = true) }
+
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val pending = LinkedHashSet<String>()
+                    val recent = LinkedHashSet<String>()
+                    val unfollowed = LinkedHashSet<String>()
+                    var sawPending = false
+                    var sawRecent = false
+                    var sawUnfollowed = false
+
+                    val fileNames = mutableListOf<String>()
+                    uris.forEach { uri ->
+                        val name = queryDisplayName(resolver, uri) ?: uri.lastPathSegment.orEmpty()
+                        val content = readText(resolver, uri)
+                        val parsed = FollowsLogic.parseExportFile(name, content)
+                        fileNames.add(name.ifBlank { "file" })
+
+                        when (InstagramZipImporter.classifyEntryName(name)) {
+                            InstagramZipImporter.ExportKind.RECENT_FOLLOW_REQUESTS -> {
+                                sawRecent = true
+                                recent.addAll(parsed)
+                            }
+                            InstagramZipImporter.ExportKind.RECENTLY_UNFOLLOWED -> {
+                                sawUnfollowed = true
+                                unfollowed.addAll(parsed)
+                            }
+                            InstagramZipImporter.ExportKind.FOLLOWERS,
+                            InstagramZipImporter.ExportKind.FOLLOWING,
+                            -> {
+                                throw IllegalStateException("WRONG_FILE_TYPE")
+                            }
+                            InstagramZipImporter.ExportKind.PENDING_FOLLOW_REQUESTS,
+                            null,
+                            -> {
+                                sawPending = true
+                                pending.addAll(parsed)
+                            }
+                        }
+                    }
+
+                    val displayName = if (fileNames.size == 1) {
+                        fileNames.first()
+                    } else {
+                        app.getString(R.string.files_selected_count, fileNames.size)
+                    }
+
+                    Triple(
+                        displayName,
+                        Triple(
+                            pending.toList().takeIf { sawPending },
+                            recent.toList().takeIf { sawRecent },
+                            unfollowed.toList().takeIf { sawUnfollowed },
+                        ),
+                        pending.size + recent.size + unfollowed.size,
+                    )
+                }
+            }
+
+            result.onSuccess { (displayName, parsedLists, totalCount) ->
+                val (pendingList, recentList, unfollowedList) = parsedLists
+                if (totalCount == 0) {
+                    _uiState.update { it.copy(isImportingRequests = false) }
+                    _messages.emit(UiMessage.Text(app.getString(R.string.error_requests_no_accounts)))
+                    return@onSuccess
+                }
+
+                if (!pendingList.isNullOrEmpty()) {
+                    cacheRepository.savePendingFollowRequests(pendingList)
+                }
+                if (!recentList.isNullOrEmpty()) {
+                    cacheRepository.saveRecentFollowRequests(recentList)
+                }
+                if (!unfollowedList.isNullOrEmpty()) {
+                    cacheRepository.saveRecentlyUnfollowed(unfollowedList)
+                }
+
+                _uiState.update { state ->
+                    state.copy(
+                        pendingFollowRequests = if (!pendingList.isNullOrEmpty()) {
+                            pendingList
+                        } else {
+                            state.pendingFollowRequests
+                        },
+                        recentFollowRequests = if (!recentList.isNullOrEmpty()) {
+                            recentList
+                        } else {
+                            state.recentFollowRequests
+                        },
+                        recentlyUnfollowed = if (!unfollowedList.isNullOrEmpty()) {
+                            unfollowedList
+                        } else {
+                            state.recentlyUnfollowed
+                        },
+                        isImportingRequests = false,
+                    )
+                }
+
+                val parts = buildList {
+                    if (!pendingList.isNullOrEmpty()) {
+                        add(app.getString(R.string.zip_part_pending, pendingList.size))
+                    }
+                    if (!recentList.isNullOrEmpty()) {
+                        add(app.getString(R.string.zip_part_recent, recentList.size))
+                    }
+                    if (!unfollowedList.isNullOrEmpty()) {
+                        add(app.getString(R.string.zip_part_unfollowed, unfollowedList.size))
+                    }
+                }
+                _messages.emit(
+                    UiMessage.Text(
+                        app.getString(
+                            R.string.requests_imported_summary,
+                            displayName,
+                            parts.joinToString(", "),
+                        ),
+                    ),
+                )
+            }.onFailure { err ->
+                _uiState.update { it.copy(isImportingRequests = false) }
+                val messageRes = if (err.message == "WRONG_FILE_TYPE") {
+                    R.string.error_wrong_request_file
+                } else {
+                    R.string.error_invalid_file
+                }
+                _messages.emit(UiMessage.Text(app.getString(messageRes)))
+            }
+        }
+    }
+
     fun compare() {
         val current = _uiState.value
         val followers = current.followers.usernames

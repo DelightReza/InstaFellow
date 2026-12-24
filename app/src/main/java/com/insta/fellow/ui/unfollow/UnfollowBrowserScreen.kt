@@ -3,15 +3,26 @@ package com.insta.fellow.ui.unfollow
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.http.SslError
 import android.os.Build
+import android.os.Environment
+import android.os.Message
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.DownloadListener
 import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -19,6 +30,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,11 +164,72 @@ fun UnfollowBrowserScreen(
         mutableStateOf(!standaloneWebMode && queue.isNotEmpty())
     }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
+    var activePopupDialog by remember { mutableStateOf<Dialog?>(null) }
+    var activePopupWebView by remember { mutableStateOf<WebView?>(null) }
     var normalWebWidthPx by remember { mutableIntStateOf(0) }
     var normalWebHeightPx by remember { mutableIntStateOf(0) }
     var pipBoxWidthPx by remember { mutableIntStateOf(0) }
     var pipBoxHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val uiScope = rememberCoroutineScope()
+    val closePopupCd = stringResource(R.string.cd_close_popup)
+
+    val startSafeDownload: (String, String, String, String, String?) -> Unit =
+        { url, userAgent, contentDisposition, mimetype, referer ->
+            DebugLogger.log(
+                DebugTag.WEB,
+                "Download requested: ${InstagramAuthHelper.formatDisplayUrl(url)} (mime=$mimetype)",
+            )
+            if (!url.startsWith("https://", ignoreCase = true) || !InstagramAuthHelper.isAllowedUrl(url)) {
+                viewModel.emitBlockedUrlMessage(url)
+            } else {
+                val guessedName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                val safeName = sanitizeDownloadFileName(guessedName)
+                val started = runCatching {
+                    val request = DownloadManager.Request(url.toUri()).apply {
+                        setTitle(safeName)
+                        setMimeType(mimetype.takeIf { it.isNotBlank() })
+                        val cookieHeader = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+                        if (!cookieHeader.isNullOrBlank()) {
+                            addRequestHeader("Cookie", cookieHeader)
+                        }
+                        if (userAgent.isNotBlank()) {
+                            addRequestHeader("User-Agent", userAgent)
+                        }
+                        if (!referer.isNullOrBlank() && InstagramAuthHelper.isAllowedUrl(referer)) {
+                            addRequestHeader("Referer", referer)
+                        }
+                        setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+                        )
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+                    }
+                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                        ?: error("DownloadManager unavailable")
+                    manager.enqueue(request)
+                }.isSuccess
+
+                if (started) {
+                    uiScope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.msg_download_started, safeName),
+                        )
+                    }
+                } else {
+                    uiScope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.msg_download_failed),
+                        )
+                    }
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }
+                }
+            }
+        }
 
     LaunchedEffect(queueMode, queue) {
         viewModel.setQueueMode(queueMode)
@@ -191,6 +266,13 @@ fun UnfollowBrowserScreen(
     DisposableEffect(Unit) {
         onDispose {
             runCatching { CookieManager.getInstance().flush() }
+            runCatching { activePopupDialog?.dismiss() }
+            activePopupDialog = null
+            activePopupWebView?.apply {
+                stopLoading()
+                destroy()
+            }
+            activePopupWebView = null
             viewModel.detachWebView()
             webViewInstance?.apply {
                 stopLoading()
@@ -321,7 +403,7 @@ fun UnfollowBrowserScreen(
                                 builtInZoomControls = true
                                 displayZoomControls = false
                                 setSupportZoom(true)
-                                setSupportMultipleWindows(false)
+                                setSupportMultipleWindows(true)
                                 javaScriptCanOpenWindowsAutomatically = true
                                 mediaPlaybackRequiresUserGesture = false
                                 allowFileAccess = false
@@ -335,6 +417,12 @@ fun UnfollowBrowserScreen(
                             cookieManager.setAcceptCookie(true)
                             cookieManager.setAcceptThirdPartyCookies(this, true)
 
+                            setDownloadListener(
+                                DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+                                    startSafeDownload(url, userAgent, contentDisposition, mimetype, this.url)
+                                },
+                            )
+
                             webChromeClient = object : WebChromeClient() {
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                     viewModel.onProgressChanged(newProgress)
@@ -342,6 +430,136 @@ fun UnfollowBrowserScreen(
 
                                 override fun onReceivedTitle(view: WebView?, title: String?) {
                                     viewModel.onPageTitleChanged(title.orEmpty())
+                                }
+
+                                override fun onCreateWindow(
+                                    view: WebView?,
+                                    isDialog: Boolean,
+                                    isUserGesture: Boolean,
+                                    resultMsg: Message?,
+                                ): Boolean {
+                                    val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                                    DebugLogger.log(
+                                        DebugTag.WEB,
+                                        "Popup window requested (isDialog=$isDialog, userGesture=$isUserGesture)",
+                                    )
+
+                                    runCatching { activePopupDialog?.dismiss() }
+                                    activePopupWebView?.apply {
+                                        stopLoading()
+                                        destroy()
+                                    }
+
+                                    val popupDialog = Dialog(
+                                        context,
+                                        android.R.style.Theme_DeviceDefault_Light_NoActionBar,
+                                    )
+                                    val popupWebView = WebView(context).apply {
+                                        layoutParams = FrameLayout.LayoutParams(
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                        )
+                                        settings.apply {
+                                            javaScriptEnabled = true
+                                            domStorageEnabled = true
+                                            @Suppress("DEPRECATION")
+                                            databaseEnabled = true
+                                            useWideViewPort = true
+                                            loadWithOverviewMode = true
+                                            setSupportMultipleWindows(false)
+                                            javaScriptCanOpenWindowsAutomatically = true
+                                            allowFileAccess = false
+                                            allowContentAccess = false
+                                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                            userAgentString = chromeUserAgent
+                                        }
+                                        cookieManager.setAcceptThirdPartyCookies(this, true)
+                                        setDownloadListener { url, ua, disposition, mime, _ ->
+                                            startSafeDownload(url, ua, disposition, mime, this.url ?: view?.url)
+                                            popupDialog.dismiss()
+                                        }
+                                        webChromeClient = object : WebChromeClient() {
+                                            override fun onCloseWindow(window: WebView?) {
+                                                DebugLogger.log(DebugTag.WEB, "Popup window closed by page")
+                                                popupDialog.dismiss()
+                                            }
+                                        }
+                                        webViewClient = object : WebViewClient() {
+                                            override fun shouldOverrideUrlLoading(
+                                                v: WebView?,
+                                                request: WebResourceRequest?,
+                                            ): Boolean {
+                                                val targetUrl = request?.url?.toString() ?: return true
+                                                return if (InstagramAuthHelper.isAllowedUrl(targetUrl)) {
+                                                    false
+                                                } else {
+                                                    viewModel.emitBlockedUrlMessage(targetUrl)
+                                                    true
+                                                }
+                                            }
+
+                                            override fun onPageFinished(v: WebView?, url: String?) {
+                                                CookieManager.getInstance().flush()
+                                                if (!url.isNullOrBlank()) {
+                                                    DebugLogger.log(
+                                                        DebugTag.WEB,
+                                                        "Popup onPageFinished: ${InstagramAuthHelper.formatDisplayUrl(url)}",
+                                                    )
+                                                }
+                                            }
+
+                                            override fun onReceivedSslError(
+                                                v: WebView?,
+                                                handler: SslErrorHandler?,
+                                                error: SslError?,
+                                            ) {
+                                                handler?.cancel()
+                                                viewModel.emitSslErrorMessage(
+                                                    "popup primaryError=${error?.primaryError}, url=${error?.url}",
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    val closeSizePx = with(density) { 48.dp.roundToPx() }
+                                    val marginPx = with(density) { 8.dp.roundToPx() }
+                                    val container = FrameLayout(context).apply {
+                                        fitsSystemWindows = true
+                                        addView(popupWebView)
+                                        addView(
+                                            ImageButton(context).apply {
+                                                setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                                                contentDescription = closePopupCd
+                                                background = ColorDrawable(Color.argb(180, 255, 255, 255))
+                                                setOnClickListener { popupDialog.dismiss() }
+                                            },
+                                            FrameLayout.LayoutParams(closeSizePx, closeSizePx).apply {
+                                                gravity = Gravity.TOP or Gravity.END
+                                                topMargin = marginPx
+                                                marginEnd = marginPx
+                                            },
+                                        )
+                                    }
+
+                                    popupDialog.setContentView(container)
+                                    popupDialog.setOnDismissListener {
+                                        CookieManager.getInstance().flush()
+                                        if (activePopupWebView === popupWebView) {
+                                            activePopupWebView = null
+                                            activePopupDialog = null
+                                        }
+                                        popupWebView.apply {
+                                            stopLoading()
+                                            destroy()
+                                        }
+                                    }
+                                    activePopupDialog = popupDialog
+                                    activePopupWebView = popupWebView
+                                    popupDialog.show()
+
+                                    transport.webView = popupWebView
+                                    resultMsg.sendToTarget()
+                                    return true
                                 }
 
                                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
@@ -858,3 +1076,16 @@ private fun CompactPipStatusPill(
         }
     }
 }
+
+private fun sanitizeDownloadFileName(raw: String): String {
+    val baseName = raw
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .replace(Regex("""[^A-Za-z0-9._()\- ]"""), "_")
+        .trim()
+    if (baseName.isEmpty() || baseName == "." || baseName == "..") {
+        return "instagram_export.zip"
+    }
+    return baseName.takeLast(120)
+}
+

@@ -24,6 +24,7 @@ data class FollowerCheckerUiState(
     val recentFollowRequests: List<String> = emptyList(),
     val recentlyUnfollowed: List<String> = emptyList(),
     val isImportingZip: Boolean = false,
+    val isImportingRequests: Boolean = false,
     val compareError: String? = null,
     val copiedUsername: String? = null,
 ) {
