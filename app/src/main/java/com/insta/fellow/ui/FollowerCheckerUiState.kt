@@ -1,5 +1,7 @@
 package com.insta.fellow.ui
 
+import com.insta.fellow.data.AccountProfile
+
 /**
  * Represents the upload status and parsed usernames for either Followers or Following.
  */
@@ -13,6 +15,8 @@ data class UploadSlotState(
 }
 
 data class FollowerCheckerUiState(
+    val profiles: List<AccountProfile> = listOf(AccountProfile.defaultProfile()),
+    val activeProfile: AccountProfile = AccountProfile.defaultProfile(),
     val followers: UploadSlotState = UploadSlotState(),
     val following: UploadSlotState = UploadSlotState(),
     val diff: List<String>? = null,

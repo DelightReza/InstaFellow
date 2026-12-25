@@ -66,14 +66,13 @@ object InstagramAuthHelper {
     }
 
     /**
-     * Checks whether the WebView cookie store currently contains a non-empty Instagram
+     * Checks whether the profile cookie store currently contains a non-empty Instagram
      * `sessionid` cookie across primary Instagram subdomains without exposing its value.
      */
-    fun isLoggedIn(): Boolean {
+    fun isLoggedIn(cookieManager: CookieManager = CookieManager.getInstance()): Boolean {
         return runCatching {
-            val manager = CookieManager.getInstance()
             COOKIE_URLS.any { url ->
-                hasActiveSessionCookie(manager.getCookie(url).orEmpty())
+                hasActiveSessionCookie(cookieManager.getCookie(url).orEmpty())
             }
         }.getOrDefault(false)
     }
@@ -81,12 +80,11 @@ object InstagramAuthHelper {
     /**
      * Returns only cookie key names (never values) for safe diagnostic inspection.
      */
-    fun getCookieKeyNames(): List<String> {
+    fun getCookieKeyNames(cookieManager: CookieManager = CookieManager.getInstance()): List<String> {
         return runCatching {
-            val manager = CookieManager.getInstance()
             val keys = linkedSetOf<String>()
             COOKIE_URLS.forEach { url ->
-                val header = manager.getCookie(url).orEmpty()
+                val header = cookieManager.getCookie(url).orEmpty()
                 header.split(";").forEach { part ->
                     val name = part.substringBefore("=", "").trim()
                     if (name.isNotEmpty()) keys.add(name)
@@ -150,15 +148,20 @@ object InstagramAuthHelper {
     }
 
     /**
-     * Clears Instagram cookies, WebStorage, and WebView cache/history for a clean logout.
+     * Clears Instagram cookies, WebStorage, and WebView cache/history for the given profile
+     * (without wiping other isolated WebView profiles).
      */
-    fun clearSession(webView: WebView?, onComplete: () -> Unit = {}) {
+    fun clearSession(
+        webView: WebView?,
+        cookieManager: CookieManager = CookieManager.getInstance(),
+        webStorage: WebStorage = WebStorage.getInstance(),
+        onComplete: () -> Unit = {},
+    ) {
         DebugLogger.log(DebugTag.AUTH, "Clearing session cookies and WebView storage")
         runCatching {
-            val cookieManager = CookieManager.getInstance()
             cookieManager.removeAllCookies {
                 cookieManager.flush()
-                runCatching { WebStorage.getInstance().deleteAllData() }
+                runCatching { webStorage.deleteAllData() }
                 webView?.apply {
                     clearCache(true)
                     clearHistory()

@@ -275,4 +275,42 @@
     <string name="msg_download_started">Downloading %1$s\u2026</string>
     <string name="msg_download_failed">Could not start download in app — opening in browser.</string>
     <string name="cd_close_popup">Close verification window</string>
+
+    <!-- Multiple Accounts & Profile Isolation -->
+    <string name="accounts_sheet_title">Accounts</string>
+    <string name="accounts_sheet_desc">Each account keeps its own non-followers list, exceptions, deleted accounts, logs, and settings.</string>
+    <string name="accounts_isolated_active">Isolated WebView logins supported on this device</string>
+    <string name="accounts_isolated_fallback">Shared login mode on this WebView — use @handle guard when switching accounts</string>
+    <string name="accounts_add_button">Add Account</string>
+    <string name="accounts_edit_title">Edit Account</string>
+    <string name="accounts_add_title">Add Account</string>
+    <string name="accounts_name_label">Label (optional)</string>
+    <string name="accounts_name_hint">e.g. Personal, Creator, Brand</string>
+    <string name="accounts_handle_label">Instagram @username</string>
+    <string name="accounts_handle_hint">e.g. destinationtosun</string>
+    <string name="accounts_handle_helper">Auto-detected when you sign in. Also warns you if a different account is signed in before unfollowing.</string>
+    <string name="accounts_handle_unset">Sign in or tap to set @username</string>
+    <string name="accounts_not_signed_in">Not signed in</string>
+    <string name="accounts_not_signed_in_hint">Tap to manage accounts or add @username</string>
+    <string name="accounts_signed_in_no_handle">Instagram account</string>
+    <string name="accounts_open_to_detect_handle">Open browser to detect @username</string>
+    <string name="accounts_unnamed">Unnamed account</string>
+    <string name="accounts_tap_to_switch">Tap to switch</string>
+    <string name="accounts_save">Save</string>
+    <string name="accounts_delete_title">Delete account profile?</string>
+    <string name="accounts_delete_body">This removes \"%1$s\" and its saved lists, logs, and isolated browser session from this device.</string>
+    <string name="accounts_delete_confirm">Delete</string>
+    <string name="accounts_switch_label">Active account</string>
+    <string name="cd_switch_account">Switch account profile</string>
+    <string name="cd_edit_account">Edit %1$s</string>
+    <string name="cd_delete_account">Delete %1$s</string>
+    <string name="msg_account_switched">Switched to %1$s</string>
+    <string name="msg_account_created">Added account: %1$s</string>
+    <string name="msg_account_deleted">Deleted account: %1$s</string>
+    <string name="dialog_mismatch_title">Wrong Instagram account?</string>
+    <string name="dialog_mismatch_body">You are signed in as @%1$s, but this profile expects @%2$s. Switch login to avoid unfollowing from the wrong account.</string>
+    <string name="action_switch_login">Log Out</string>
+    <string name="action_continue_anyway">Continue Anyway</string>
+    <string name="error_account_invalid_handle">Please enter a valid Instagram username or leave it blank.</string>
+    <string name="accounts_count_pill">%1$d saved</string>
 </resources>

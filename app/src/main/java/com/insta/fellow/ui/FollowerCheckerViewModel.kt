@@ -7,11 +7,13 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.insta.fellow.R
+import com.insta.fellow.data.AccountProfile
 import com.insta.fellow.data.AppBackupCodec
 import com.insta.fellow.data.AppBackupData
 import com.insta.fellow.data.DiffCacheRepository
 import com.insta.fellow.logic.FollowsLogic
 import com.insta.fellow.logic.InstagramZipImporter
+import com.insta.fellow.unfollow.WebProfileHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,17 +38,88 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
 
     private val cacheRepository = DiffCacheRepository(application)
 
-    private val _uiState = MutableStateFlow(
-        FollowerCheckerUiState(
+    private val _uiState = MutableStateFlow(buildInitialState())
+    val uiState: StateFlow<FollowerCheckerUiState> = _uiState.asStateFlow()
+
+    private fun buildInitialState(): FollowerCheckerUiState {
+        val profiles = cacheRepository.loadProfiles()
+        val active = cacheRepository.getActiveProfile()
+        return FollowerCheckerUiState(
+            profiles = profiles,
+            activeProfile = active,
             diff = cacheRepository.loadDiff(),
             disabledAccounts = cacheRepository.loadDisabledAccounts(),
             exceptionList = cacheRepository.loadExceptionList(),
             pendingFollowRequests = cacheRepository.loadPendingFollowRequests(),
             recentFollowRequests = cacheRepository.loadRecentFollowRequests(),
             recentlyUnfollowed = cacheRepository.loadRecentlyUnfollowed(),
-        ),
-    )
-    val uiState: StateFlow<FollowerCheckerUiState> = _uiState.asStateFlow()
+        )
+    }
+
+    fun reloadProfiles() {
+        _uiState.update { state ->
+            state.copy(
+                profiles = cacheRepository.loadProfiles(),
+                activeProfile = cacheRepository.getActiveProfile(),
+            )
+        }
+    }
+
+    fun switchProfile(profileId: String): AccountProfile {
+        val nextActive = cacheRepository.setActiveProfile(profileId)
+        copyResetJob?.cancel()
+        _uiState.value = buildInitialState()
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            _messages.emit(UiMessage.Text(app.getString(R.string.msg_account_switched, nextActive.labelWithHandle)))
+        }
+        return nextActive
+    }
+
+    fun createProfile(displayName: String, handle: String): Pair<AccountProfile?, String?> {
+        val app = getApplication<Application>()
+        val cleanHandle = AccountProfile.normalizeHandle(handle)
+        if (cleanHandle.isNotEmpty() && !FollowsLogic.isValidUsername(cleanHandle)) {
+            return null to app.getString(R.string.error_account_invalid_handle)
+        }
+        val created = cacheRepository.createProfile(displayName, cleanHandle)
+        copyResetJob?.cancel()
+        _uiState.value = buildInitialState()
+        viewModelScope.launch {
+            _messages.emit(UiMessage.Text(app.getString(R.string.msg_account_created, created.labelWithHandle)))
+        }
+        return created to null
+    }
+
+    fun updateProfile(profileId: String, displayName: String, handle: String): Pair<AccountProfile?, String?> {
+        val app = getApplication<Application>()
+        val cleanHandle = AccountProfile.normalizeHandle(handle)
+        if (cleanHandle.isNotEmpty() && !FollowsLogic.isValidUsername(cleanHandle)) {
+            return null to app.getString(R.string.error_account_invalid_handle)
+        }
+        val updated = cacheRepository.updateProfile(profileId, displayName, cleanHandle)
+        _uiState.update { state ->
+            state.copy(
+                profiles = cacheRepository.loadProfiles(),
+                activeProfile = cacheRepository.getActiveProfile(),
+            )
+        }
+        return updated to null
+    }
+
+    fun deleteProfile(profileId: String): AccountProfile {
+        val (removed, nextActive) = cacheRepository.deleteProfile(profileId)
+        if (removed != null) {
+            WebProfileHelper.deleteProfileData(removed.webProfileName)
+            copyResetJob?.cancel()
+            _uiState.value = buildInitialState()
+            val app = getApplication<Application>()
+            viewModelScope.launch {
+                _messages.emit(UiMessage.Text(app.getString(R.string.msg_account_deleted, removed.labelWithHandle)))
+            }
+        }
+        return nextActive
+    }
 
     private val _messages = MutableSharedFlow<UiMessage>()
     val messages: SharedFlow<UiMessage> = _messages.asSharedFlow()
@@ -396,6 +469,8 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
         cacheRepository.clearDiff()
         _uiState.update { state ->
             FollowerCheckerUiState(
+                profiles = state.profiles,
+                activeProfile = state.activeProfile,
                 disabledAccounts = state.disabledAccounts,
                 exceptionList = state.exceptionList,
                 pendingFollowRequests = state.pendingFollowRequests,

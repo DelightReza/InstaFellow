@@ -59,6 +59,7 @@ import com.insta.fellow.debug.DebugLogger
 import com.insta.fellow.debug.DebugTag
 import com.insta.fellow.ui.theme.AppMonoFontFamily
 import com.insta.fellow.unfollow.InstagramAuthHelper
+import com.insta.fellow.unfollow.WebProfileHelper
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,6 +69,7 @@ import java.util.Locale
 fun DebugLogSheet(
     isLoggedIn: Boolean,
     currentUrl: String,
+    webProfileName: String = com.insta.fellow.data.AccountProfile.DEFAULT_WEB_PROFILE_NAME,
     onRefreshAuth: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -78,8 +80,8 @@ fun DebugLogSheet(
     val colors = MaterialTheme.colorScheme
 
     var selectedTag by remember { mutableStateOf<DebugTag?>(null) }
-    var cookieKeys by remember(isLoggedIn, allEntries.size) {
-        mutableStateOf(InstagramAuthHelper.getCookieKeyNames())
+    var cookieKeys by remember(isLoggedIn, webProfileName, allEntries.size) {
+        mutableStateOf(InstagramAuthHelper.getCookieKeyNames(WebProfileHelper.getCookieManager(webProfileName)))
     }
 
     val filteredEntries = remember(allEntries, selectedTag) {
@@ -211,10 +213,11 @@ fun DebugLogSheet(
                 FilledTonalButton(
                     onClick = {
                         onRefreshAuth()
-                        cookieKeys = InstagramAuthHelper.getCookieKeyNames()
+                        val cm = WebProfileHelper.getCookieManager(webProfileName)
+                        cookieKeys = InstagramAuthHelper.getCookieKeyNames(cm)
                         DebugLogger.log(
                             DebugTag.AUTH,
-                            "Manual cookie check: loggedIn=${InstagramAuthHelper.isLoggedIn()}, keys=$cookieKeys",
+                            "Manual cookie check ($webProfileName): loggedIn=${InstagramAuthHelper.isLoggedIn(cm)}, keys=$cookieKeys",
                         )
                     },
                     modifier = Modifier

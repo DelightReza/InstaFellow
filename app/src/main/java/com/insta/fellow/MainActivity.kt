@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(destination) {
                     if (destination == AppDestination.CHECKER) {
+                        checkerViewModel.reloadProfiles()
                         unfollowViewModel.refreshAuthState()
                     }
                 }
@@ -103,29 +105,34 @@ class MainActivity : ComponentActivity() {
                             onBackupRestored = { unfollowViewModel.reloadPersistedState() },
                             onRefreshAuth = { unfollowViewModel.refreshAuthState() },
                             onClearActivityLog = { unfollowViewModel.clearActivityLog() },
-                        )
-                        AppDestination.UNFOLLOW_BROWSER -> UnfollowBrowserScreen(
-                            viewModel = unfollowViewModel,
-                            queue = checkerState.diff.orEmpty(),
-                            queueMode = QueueMode.UNFOLLOW,
-                            standaloneWebMode = standaloneWebMode,
-                            requestExportMode = requestExportMode,
-                            isInPipMode = inPipModeState.value,
-                            canEnterPip = pipSupported,
-                            onEnterPip = { enterQueuePip() },
-                            onWebViewSizeChanged = { widthPx, heightPx ->
-                                updatePipAspectRatio(widthPx, heightPx)
-                            },
-                            onRemoveAccountFromDiff = { username ->
-                                checkerViewModel.removeAccountByUsername(username)
-                            },
-                            onMarkDisabledAccount = { username ->
-                                checkerViewModel.markDisabledAccount(username)
-                            },
-                            onNavigateBack = {
-                                destination = AppDestination.CHECKER
+                            onActiveProfileChanged = { profile ->
+                                unfollowViewModel.applyActiveProfile(profile)
                             },
                         )
+                        AppDestination.UNFOLLOW_BROWSER -> key(checkerState.activeProfile.id) {
+                            UnfollowBrowserScreen(
+                                viewModel = unfollowViewModel,
+                                queue = checkerState.diff.orEmpty(),
+                                queueMode = QueueMode.UNFOLLOW,
+                                standaloneWebMode = standaloneWebMode,
+                                requestExportMode = requestExportMode,
+                                isInPipMode = inPipModeState.value,
+                                canEnterPip = pipSupported,
+                                onEnterPip = { enterQueuePip() },
+                                onWebViewSizeChanged = { widthPx, heightPx ->
+                                    updatePipAspectRatio(widthPx, heightPx)
+                                },
+                                onRemoveAccountFromDiff = { username ->
+                                    checkerViewModel.removeAccountByUsername(username)
+                                },
+                                onMarkDisabledAccount = { username ->
+                                    checkerViewModel.markDisabledAccount(username)
+                                },
+                                onNavigateBack = {
+                                    destination = AppDestination.CHECKER
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -40,12 +40,14 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,7 +99,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.insta.fellow.R
+import com.insta.fellow.data.AccountProfile
 import com.insta.fellow.data.AppBackupData
+import com.insta.fellow.ui.components.AccountProfilesSheet
 import com.insta.fellow.ui.components.BackupRestoreSheet
 import com.insta.fellow.ui.components.DisabledAccountsSheet
 import com.insta.fellow.ui.components.ExceptionListSheet
@@ -108,6 +112,7 @@ import com.insta.fellow.ui.components.WebIconButton
 import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.unfollow.ActivityLogSheet
 import com.insta.fellow.unfollow.UnfollowLogEntry
+import com.insta.fellow.unfollow.WebProfileHelper
 import kotlinx.coroutines.launch
 
 private val SUPPORTED_MIME_TYPES = arrayOf(
@@ -132,6 +137,7 @@ fun FollowerCheckerScreen(
     onBackupRestored: () -> Unit = {},
     onRefreshAuth: () -> Unit = {},
     onClearActivityLog: () -> Unit = {},
+    onActiveProfileChanged: (AccountProfile) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -144,6 +150,7 @@ fun FollowerCheckerScreen(
     var showDisabledSheet by remember { mutableStateOf(false) }
     var showExceptionSheet by remember { mutableStateOf(false) }
     var showBackupSheet by remember { mutableStateOf(false) }
+    var showAccountsSheet by remember { mutableStateOf(false) }
     var pendingBackupImport by remember { mutableStateOf<AppBackupData?>(null) }
     var showGuidesSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
@@ -372,6 +379,14 @@ fun FollowerCheckerScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        AccountSwitcherRow(
+                            activeProfile = uiState.activeProfile,
+                            profileCount = uiState.profiles.size,
+                            isLoggedIn = isInstagramLoggedIn,
+                            onClick = { showAccountsSheet = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
                         WebIconButton(
                             isLoggedIn = isInstagramLoggedIn,
                             onTap = onOpenWebBrowser,
@@ -1041,13 +1056,147 @@ fun FollowerCheckerScreen(
         )
     }
 
+    if (showAccountsSheet) {
+        val multiProfileSupported = remember { WebProfileHelper.isMultiProfileSupported() }
+        AccountProfilesSheet(
+            profiles = uiState.profiles,
+            activeProfile = uiState.activeProfile,
+            isActiveLoggedIn = isInstagramLoggedIn,
+            multiProfileSupported = multiProfileSupported,
+            onSelectProfile = { profile ->
+                if (profile.id != uiState.activeProfile.id) {
+                    val nextActive = viewModel.switchProfile(profile.id)
+                    onActiveProfileChanged(nextActive)
+                }
+                showAccountsSheet = false
+            },
+            onCreateProfile = { displayName, handle ->
+                val (created, error) = viewModel.createProfile(displayName, handle)
+                if (created != null) {
+                    onActiveProfileChanged(created)
+                    showAccountsSheet = false
+                }
+                error
+            },
+            onUpdateProfile = { profileId, displayName, handle ->
+                val (updated, error) = viewModel.updateProfile(profileId, displayName, handle)
+                if (updated != null && updated.id == uiState.activeProfile.id) {
+                    onActiveProfileChanged(updated)
+                }
+                error
+            },
+            onDeleteProfile = { profile ->
+                val nextActive = viewModel.deleteProfile(profile.id)
+                onActiveProfileChanged(nextActive)
+            },
+            onDismiss = { showAccountsSheet = false },
+        )
+    }
+
     if (showDebugSheet) {
         DebugLogSheet(
             isLoggedIn = isInstagramLoggedIn,
             currentUrl = currentBrowserUrl,
+            webProfileName = uiState.activeProfile.webProfileName,
             onRefreshAuth = onRefreshAuth,
             onDismiss = { showDebugSheet = false },
         )
+    }
+}
+
+@Composable
+private fun AccountSwitcherRow(
+    activeProfile: AccountProfile,
+    profileCount: Int,
+    isLoggedIn: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val switchDesc = stringResource(R.string.cd_switch_account)
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .semantics { contentDescription = switchDesc }
+            .testTag("account_switcher_button"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = colors.primaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwitchAccount,
+                    contentDescription = null,
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                val hasIdentity = activeProfile.handle.isNotBlank() || activeProfile.hasCustomDisplayName
+                val title = when {
+                    hasIdentity -> activeProfile.labelWithHandle
+                    isLoggedIn -> stringResource(R.string.accounts_signed_in_no_handle)
+                    else -> stringResource(R.string.accounts_not_signed_in)
+                }
+                val subtitle = when {
+                    activeProfile.handle.isNotBlank() && activeProfile.hasCustomDisplayName -> "@${activeProfile.handle}"
+                    activeProfile.handle.isNotBlank() -> stringResource(R.string.accounts_switch_label)
+                    activeProfile.hasCustomDisplayName -> stringResource(R.string.accounts_handle_unset)
+                    isLoggedIn -> stringResource(R.string.accounts_open_to_detect_handle)
+                    else -> stringResource(R.string.accounts_not_signed_in_hint)
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (profileCount > 1) {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.secondaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(R.string.accounts_count_pill, profileCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

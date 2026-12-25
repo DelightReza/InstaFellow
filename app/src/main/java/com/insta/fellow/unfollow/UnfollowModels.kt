@@ -70,6 +70,11 @@ data class UnfollowLogEntry(
     val timestampMs: Long,
 )
 
+data class AccountMismatch(
+    val expectedHandle: String,
+    val detectedHandle: String,
+)
+
 data class UnfollowUiState(
     val isLoggedIn: Boolean = false,
     val currentUrl: String = UnfollowConfig.INSTAGRAM_HOME_URL,
@@ -91,6 +96,12 @@ data class UnfollowUiState(
     val showActivityLog: Boolean = false,
     val maxPerSession: Int = UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
     val queueMode: QueueMode = QueueMode.UNFOLLOW,
+    val activeProfileId: String = com.insta.fellow.data.AccountProfile.DEFAULT_PROFILE_ID,
+    val activeProfileName: String = com.insta.fellow.data.AccountProfile.DEFAULT_DISPLAY_NAME,
+    val expectedProfileHandle: String = "",
+    val webProfileName: String = com.insta.fellow.data.AccountProfile.DEFAULT_WEB_PROFILE_NAME,
+    val detectedOwnUsername: String? = null,
+    val accountMismatch: AccountMismatch? = null,
 ) {
     val isRunning: Boolean
         get() = step in setOf(

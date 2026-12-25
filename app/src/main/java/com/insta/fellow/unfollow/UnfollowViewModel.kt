@@ -34,14 +34,22 @@ import kotlin.random.Random
 class UnfollowViewModel(application: Application) : AndroidViewModel(application) {
 
     private val cacheRepository = DiffCacheRepository(application)
+    private val initialProfile = cacheRepository.getActiveProfile()
+    private val initialLoggedIn = InstagramAuthHelper.isLoggedIn(
+        WebProfileHelper.getCookieManager(initialProfile.webProfileName),
+    )
 
     private val _uiState = MutableStateFlow(
         UnfollowUiState(
-            isLoggedIn = InstagramAuthHelper.isLoggedIn(),
-            step = if (InstagramAuthHelper.isLoggedIn()) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
+            isLoggedIn = initialLoggedIn,
+            step = if (initialLoggedIn) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
             cooldownBaseSeconds = cacheRepository.loadCooldownBaseSec(),
             maxPerSession = cacheRepository.loadMaxPerSession(),
             activityLog = cacheRepository.loadActivityLog(),
+            activeProfileId = initialProfile.id,
+            activeProfileName = initialProfile.labelWithHandle,
+            expectedProfileHandle = initialProfile.handle,
+            webProfileName = initialProfile.webProfileName,
         ),
     )
     val uiState: StateFlow<UnfollowUiState> = _uiState.asStateFlow()
@@ -55,7 +63,15 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     private var onSaveDisabledAccount: ((String) -> Unit)? = null
     private var queueServiceStarted = false
     private var ownUsername: String? = null
+    private var detectHandleJob: Job? = null
     private var useDirectProfileFallback = false
+    private var mismatchBypassedForSession = false
+
+    private fun activeCookieManager(): android.webkit.CookieManager =
+        WebProfileHelper.getCookieManager(_uiState.value.webProfileName)
+
+    private fun isActiveProfileLoggedIn(): Boolean =
+        InstagramAuthHelper.isLoggedIn(activeCookieManager())
 
     init {
         viewModelScope.launch {
@@ -102,22 +118,55 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                     skippedCount = 0,
                     currentUsername = null,
                     statusDetail = null,
-                    step = if (!InstagramAuthHelper.isLoggedIn()) UnfollowStep.LOGIN_REQUIRED else UnfollowStep.IDLE,
+                    step = if (!isActiveProfileLoggedIn()) UnfollowStep.LOGIN_REQUIRED else UnfollowStep.IDLE,
                 )
             }
         }
     }
 
+    fun applyActiveProfile(profile: com.insta.fellow.data.AccountProfile) {
+        loopJob?.cancel()
+        loopJob = null
+        detectHandleJob?.cancel()
+        detectHandleJob = null
+        ownUsername = null
+        useDirectProfileFallback = false
+        mismatchBypassedForSession = false
+        val profileCookieManager = WebProfileHelper.getCookieManager(profile.webProfileName)
+        val loggedIn = InstagramAuthHelper.isLoggedIn(profileCookieManager)
+        _uiState.update {
+            UnfollowUiState(
+                isLoggedIn = loggedIn,
+                currentUrl = UnfollowConfig.INSTAGRAM_HOME_URL,
+                step = if (loggedIn) UnfollowStep.IDLE else UnfollowStep.LOGIN_REQUIRED,
+                cooldownBaseSeconds = cacheRepository.loadCooldownBaseSec(),
+                maxPerSession = cacheRepository.loadMaxPerSession(),
+                activityLog = cacheRepository.loadActivityLog(),
+                activeProfileId = profile.id,
+                activeProfileName = profile.labelWithHandle,
+                expectedProfileHandle = profile.handle,
+                webProfileName = profile.webProfileName,
+                detectedOwnUsername = null,
+                accountMismatch = null,
+            )
+        }
+        DebugLogger.log(
+            DebugTag.AUTH,
+            "Switched active profile to '${profile.labelWithHandle}' (webProfile=${profile.webProfileName}, loggedIn=$loggedIn)",
+        )
+    }
+
     fun syncQueue(usernames: List<String>) {
+        val loggedIn = isActiveProfileLoggedIn()
         _uiState.update { state ->
             if (state.isRunning) {
                 state
             } else {
                 state.copy(
                     remainingQueue = usernames,
-                    isLoggedIn = InstagramAuthHelper.isLoggedIn(),
+                    isLoggedIn = loggedIn,
                     step = when {
-                        !InstagramAuthHelper.isLoggedIn() -> UnfollowStep.LOGIN_REQUIRED
+                        !loggedIn -> UnfollowStep.LOGIN_REQUIRED
                         state.step == UnfollowStep.LOGIN_REQUIRED -> UnfollowStep.IDLE
                         else -> state.step
                     },
@@ -127,12 +176,13 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshAuthState() {
-        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        val cm = activeCookieManager()
+        val loggedIn = InstagramAuthHelper.isLoggedIn(cm)
         val prevLoggedIn = _uiState.value.isLoggedIn
         if (loggedIn != prevLoggedIn) {
             DebugLogger.log(
                 DebugTag.AUTH,
-                "Auth state changed: $prevLoggedIn -> $loggedIn, keys=${InstagramAuthHelper.getCookieKeyNames()}",
+                "Auth state changed: $prevLoggedIn -> $loggedIn, keys=${InstagramAuthHelper.getCookieKeyNames(cm)}",
             )
         }
         _uiState.update { state ->
@@ -160,7 +210,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onVisitedHistoryUpdated(url: String) {
-        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        val loggedIn = isActiveProfileLoggedIn()
         DebugLogger.log(DebugTag.WEB, "SPA history updated: $url (loggedIn=$loggedIn)")
         val wv = webViewRef?.get()
         _uiState.update { state ->
@@ -194,8 +244,9 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
     fun onPageFinished(url: String) {
         val wv = webViewRef?.get()
-        val loggedIn = InstagramAuthHelper.isLoggedIn()
-        val keys = InstagramAuthHelper.getCookieKeyNames()
+        val cm = activeCookieManager()
+        val loggedIn = InstagramAuthHelper.isLoggedIn(cm)
+        val keys = InstagramAuthHelper.getCookieKeyNames(cm)
         DebugLogger.log(DebugTag.WEB, "onPageFinished: $url (loggedIn=$loggedIn, keys=$keys)")
         _uiState.update { state ->
             val nextStep = when {
@@ -216,6 +267,17 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
         if (_uiState.value.isRunning && InstagramAuthHelper.isCheckpointOrChallengeUrl(url)) {
             triggerActionBlocked(getString(R.string.action_blocked_desc))
+        } else if (
+            loggedIn &&
+            ownUsername.isNullOrBlank() &&
+            InstagramAuthHelper.isAllowedUrl(url) &&
+            !InstagramAuthHelper.isCheckpointOrChallengeUrl(url) &&
+            detectHandleJob?.isActive != true
+        ) {
+            detectHandleJob = viewModelScope.launch {
+                delay(500)
+                captureOwnUsernameIfMissing()
+            }
         }
     }
 
@@ -286,16 +348,26 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun logout() {
+        detectHandleJob?.cancel()
+        detectHandleJob = null
         ownUsername = null
         useDirectProfileFallback = false
+        mismatchBypassedForSession = false
         stopQueueInternal(resetToLogin = true)
         val wv = webViewRef?.get()
-        InstagramAuthHelper.clearSession(wv) {
+        val profileName = _uiState.value.webProfileName
+        InstagramAuthHelper.clearSession(
+            webView = wv,
+            cookieManager = WebProfileHelper.getCookieManager(profileName),
+            webStorage = WebProfileHelper.getWebStorage(profileName),
+        ) {
             _uiState.update {
                 it.copy(
                     isLoggedIn = false,
                     step = UnfollowStep.LOGIN_REQUIRED,
                     currentUsername = null,
+                    detectedOwnUsername = null,
+                    accountMismatch = null,
                     cooldownSecondsLeft = 0,
                     cooldownTotalSeconds = 0,
                     statusDetail = null,
@@ -308,9 +380,19 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun dismissAccountMismatch() {
+        _uiState.update { it.copy(accountMismatch = null) }
+    }
+
+    fun bypassAccountMismatchAndStart() {
+        mismatchBypassedForSession = true
+        _uiState.update { it.copy(accountMismatch = null) }
+        startOrResumeQueue()
+    }
+
     fun startOrResumeQueue() {
         val current = _uiState.value
-        val loggedIn = InstagramAuthHelper.isLoggedIn()
+        val loggedIn = isActiveProfileLoggedIn()
         if (!loggedIn) {
             _uiState.update { it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED) }
             webViewRef?.get()?.loadUrl(UnfollowConfig.INSTAGRAM_LOGIN_URL)
@@ -323,6 +405,31 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         if (current.isRunning) return
 
         val resuming = current.step == UnfollowStep.PAUSED || current.step == UnfollowStep.ACTION_BLOCKED
+        val expected = current.expectedProfileHandle
+        if (!resuming && expected.isNotBlank() && !mismatchBypassedForSession) {
+            viewModelScope.launch {
+                captureOwnUsernameIfMissing()
+                val detected = ownUsername
+                if (!detected.isNullOrBlank() && !detected.equals(expected, ignoreCase = true)) {
+                    DebugLogger.log(
+                        DebugTag.AUTH,
+                        "Account mismatch blocked start: expected=@$expected, detected=@$detected",
+                    )
+                    _uiState.update {
+                        it.copy(accountMismatch = AccountMismatch(expectedHandle = expected, detectedHandle = detected))
+                    }
+                    return@launch
+                }
+                proceedStartingQueue(resuming = false)
+            }
+            return
+        }
+
+        proceedStartingQueue(resuming = resuming)
+    }
+
+    private fun proceedStartingQueue(resuming: Boolean) {
+        val current = _uiState.value
         DebugLogger.log(
             DebugTag.QUEUE,
             "${if (resuming) "Resuming" else "Starting"} unfollow queue (${current.remainingQueue.size} queued)",
@@ -333,10 +440,11 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                     unfollowedCount = 0,
                     skippedCount = 0,
                     statusDetail = null,
+                    accountMismatch = null,
                 )
             }
         } else {
-            _uiState.update { it.copy(statusDetail = null) }
+            _uiState.update { it.copy(statusDetail = null, accountMismatch = null) }
         }
 
         launchLoop()
@@ -389,7 +497,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
         loopJob = null
         _uiState.update { state ->
             state.copy(
-                step = if (resetToLogin || !InstagramAuthHelper.isLoggedIn()) {
+                step = if (resetToLogin || !isActiveProfileLoggedIn()) {
                     UnfollowStep.LOGIN_REQUIRED
                 } else {
                     UnfollowStep.IDLE
@@ -446,7 +554,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 return
             }
 
-            if (!InstagramAuthHelper.isLoggedIn()) {
+            if (!isActiveProfileLoggedIn()) {
                 _uiState.update {
                     it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
                 }
@@ -744,7 +852,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                 triggerActionBlocked(getString(R.string.action_blocked_desc))
                 return FollowingListState.ABORT
             }
-            if (status.loginWall || !InstagramAuthHelper.isLoggedIn()) {
+            if (status.loginWall || !isActiveProfileLoggedIn()) {
                 _uiState.update {
                     it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
                 }
@@ -821,7 +929,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
                         triggerActionBlocked(getString(R.string.action_blocked_desc))
                         return FollowingListState.ABORT
                     }
-                    if (afterStatus.loginWall || !InstagramAuthHelper.isLoggedIn()) {
+                    if (afterStatus.loginWall || !isActiveProfileLoggedIn()) {
                         _uiState.update {
                             it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
                         }
@@ -838,7 +946,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        if (sawOwnProfile && InstagramAuthHelper.isLoggedIn()) {
+        if (sawOwnProfile && isActiveProfileLoggedIn()) {
             DebugLogger.log(
                 DebugTag.QUEUE,
                 "Could not open Following dialog on own profile — falling back to direct profile URLs",
@@ -1013,7 +1121,7 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
             triggerActionBlocked(getString(R.string.action_blocked_desc))
             return true
         }
-        if (status.loginWall || !InstagramAuthHelper.isLoggedIn()) {
+        if (status.loginWall || !isActiveProfileLoggedIn()) {
             _uiState.update {
                 it.copy(isLoggedIn = false, step = UnfollowStep.LOGIN_REQUIRED, currentUsername = null)
             }
@@ -1078,10 +1186,28 @@ class UnfollowViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun captureOwnUsernameIfMissing() {
         if (!ownUsername.isNullOrBlank()) return
+        val targetProfileId = _uiState.value.activeProfileId
         val detected = evaluateJs(InstagramDomScripts.detectOwnUsernameJs())?.trim().orEmpty()
+        if (targetProfileId != _uiState.value.activeProfileId) return
         if (com.insta.fellow.logic.FollowsLogic.isValidUsername(detected)) {
-            ownUsername = detected.lowercase()
-            DebugLogger.log(DebugTag.AUTH, "Detected own profile handle: @$ownUsername")
+            val normalized = detected.lowercase()
+            ownUsername = normalized
+            val autoSaved = cacheRepository.saveDetectedHandleIfUnset(targetProfileId, normalized)
+            _uiState.update { state ->
+                if (state.activeProfileId != targetProfileId) {
+                    state
+                } else {
+                    state.copy(
+                        detectedOwnUsername = normalized,
+                        activeProfileName = autoSaved?.labelWithHandle ?: state.activeProfileName,
+                        expectedProfileHandle = autoSaved?.handle ?: state.expectedProfileHandle,
+                    )
+                }
+            }
+            DebugLogger.log(
+                DebugTag.AUTH,
+                "Detected own profile handle: @$normalized${if (autoSaved != null) " (saved to profile)" else ""}",
+            )
         }
     }
 

@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -113,6 +114,7 @@ import com.insta.fellow.unfollow.QueueMode
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowViewModel
+import com.insta.fellow.unfollow.WebProfileHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -189,7 +191,9 @@ fun UnfollowBrowserScreen(
                     val request = DownloadManager.Request(url.toUri()).apply {
                         setTitle(safeName)
                         setMimeType(mimetype.takeIf { it.isNotBlank() })
-                        val cookieHeader = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+                        val cookieHeader = runCatching {
+                            WebProfileHelper.getCookieManager(state.webProfileName).getCookie(url)
+                        }.getOrNull()
                         if (!cookieHeader.isNullOrBlank()) {
                             addRequestHeader("Cookie", cookieHeader)
                         }
@@ -263,9 +267,9 @@ fun UnfollowBrowserScreen(
 
     BackHandler(onBack = handleCloseRequested)
 
-    DisposableEffect(Unit) {
+    DisposableEffect(state.webProfileName) {
         onDispose {
-            runCatching { CookieManager.getInstance().flush() }
+            runCatching { WebProfileHelper.getCookieManager(state.webProfileName).flush() }
             runCatching { activePopupDialog?.dismiss() }
             activePopupDialog = null
             activePopupWebView?.apply {
@@ -389,6 +393,7 @@ fun UnfollowBrowserScreen(
                         DebugLogger.log(DebugTag.AUTH, "Initializing WebView (UA aligned with device Chromium)")
 
                         WebView(ctx).apply {
+                            WebProfileHelper.applyProfileToWebView(this, state.webProfileName)
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -413,7 +418,7 @@ fun UnfollowBrowserScreen(
                                 userAgentString = chromeUserAgent
                             }
 
-                            val cookieManager = CookieManager.getInstance()
+                            val cookieManager = WebProfileHelper.getCookieManager(state.webProfileName)
                             cookieManager.setAcceptCookie(true)
                             cookieManager.setAcceptThirdPartyCookies(this, true)
 
@@ -455,6 +460,7 @@ fun UnfollowBrowserScreen(
                                         android.R.style.Theme_DeviceDefault_Light_NoActionBar,
                                     )
                                     val popupWebView = WebView(context).apply {
+                                        WebProfileHelper.applyProfileToWebView(this, state.webProfileName)
                                         layoutParams = FrameLayout.LayoutParams(
                                             ViewGroup.LayoutParams.MATCH_PARENT,
                                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -499,7 +505,7 @@ fun UnfollowBrowserScreen(
                                             }
 
                                             override fun onPageFinished(v: WebView?, url: String?) {
-                                                CookieManager.getInstance().flush()
+                                                cookieManager.flush()
                                                 if (!url.isNullOrBlank()) {
                                                     DebugLogger.log(
                                                         DebugTag.WEB,
@@ -543,7 +549,7 @@ fun UnfollowBrowserScreen(
 
                                     popupDialog.setContentView(container)
                                     popupDialog.setOnDismissListener {
-                                        CookieManager.getInstance().flush()
+                                        cookieManager.flush()
                                         if (activePopupWebView === popupWebView) {
                                             activePopupWebView = null
                                             activePopupDialog = null
@@ -597,7 +603,7 @@ fun UnfollowBrowserScreen(
                                     url: String?,
                                     favicon: Bitmap?,
                                 ) {
-                                    CookieManager.getInstance().flush()
+                                    cookieManager.flush()
                                     if (!url.isNullOrBlank()) {
                                         viewModel.onPageStarted(url)
                                     }
@@ -608,14 +614,14 @@ fun UnfollowBrowserScreen(
                                     url: String?,
                                     isReload: Boolean,
                                 ) {
-                                    CookieManager.getInstance().flush()
+                                    cookieManager.flush()
                                     if (!url.isNullOrBlank()) {
                                         viewModel.onVisitedHistoryUpdated(url)
                                     }
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
-                                    CookieManager.getInstance().flush()
+                                    cookieManager.flush()
                                     if (!url.isNullOrBlank()) {
                                         viewModel.onPageFinished(url)
                                     }
@@ -722,9 +728,53 @@ fun UnfollowBrowserScreen(
         DebugLogSheet(
             isLoggedIn = state.isLoggedIn,
             currentUrl = state.currentUrl,
+            webProfileName = state.webProfileName,
             onRefreshAuth = { viewModel.refreshAuthState() },
             onDismiss = { showDebugSheet = false },
         )
+    }
+
+    if (!isInPipMode) {
+        state.accountMismatch?.let { mismatch ->
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissAccountMismatch() },
+                title = { Text(text = stringResource(R.string.dialog_mismatch_title)) },
+                text = {
+                    Text(
+                        text = stringResource(
+                            R.string.dialog_mismatch_body,
+                            mismatch.detectedHandle,
+                            mismatch.expectedHandle,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.logout() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.error,
+                            contentColor = colors.onError,
+                        ),
+                        modifier = Modifier.testTag("mismatch_logout_button"),
+                    ) {
+                        Text(stringResource(R.string.action_switch_login))
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { viewModel.dismissAccountMismatch() }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        TextButton(
+                            onClick = { viewModel.bypassAccountMismatchAndStart() },
+                            modifier = Modifier.testTag("mismatch_continue_button"),
+                        ) {
+                            Text(stringResource(R.string.action_continue_anyway))
+                        }
+                    }
+                },
+            )
+        }
     }
 
     if (!isInPipMode && showLogoutDialog) {
