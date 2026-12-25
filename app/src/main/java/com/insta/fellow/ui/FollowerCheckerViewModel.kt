@@ -274,9 +274,18 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
                 } else {
                     _messages.emit(UiMessage.Text(app.getString(R.string.error_zip_import)))
                 }
-            }.onFailure {
+            }.onFailure { err ->
                 _uiState.update { it.copy(isImportingZip = false) }
-                _messages.emit(UiMessage.Text(app.getString(R.string.error_zip_import)))
+                val messageRes = when {
+                    err is com.insta.fellow.logic.InvalidZipFormatException && err.isHtml ->
+                        R.string.error_zip_corrupt_html
+                    err is com.insta.fellow.logic.InvalidZipFormatException ->
+                        R.string.error_zip_corrupt
+                    err is java.util.zip.ZipException ->
+                        R.string.error_zip_corrupt
+                    else -> R.string.error_zip_import
+                }
+                _messages.emit(UiMessage.Text(app.getString(messageRes)))
             }
         }
     }

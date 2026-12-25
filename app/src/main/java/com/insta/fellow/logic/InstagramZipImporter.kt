@@ -1,9 +1,16 @@
 package com.insta.fellow.logic
 
+import com.insta.fellow.unfollow.ExportDownloadHelper
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.PushbackInputStream
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipInputStream
+
+class InvalidZipFormatException(
+    val isHtml: Boolean,
+    message: String,
+) : IllegalArgumentException(message)
 
 data class InstagramZipImportResult(
     val followers: List<String> = emptyList(),
@@ -27,8 +34,9 @@ data class InstagramZipImportResult(
  */
 object InstagramZipImporter {
 
-    private const val MAX_ENTRIES = 200
+    private const val MAX_ENTRIES = 5000
     private const val MAX_ENTRY_BYTES = 15 * 1024 * 1024
+    private const val HEADER_PEEK_BYTES = 64
 
     enum class ExportKind {
         FOLLOWERS,
@@ -82,7 +90,31 @@ object InstagramZipImporter {
         var matchedFiles = 0
         var scannedEntries = 0
 
-        ZipInputStream(inputStream).use { zip ->
+        val peekable = PushbackInputStream(inputStream, HEADER_PEEK_BYTES)
+        val header = ByteArray(HEADER_PEEK_BYTES)
+        var readCount = 0
+        while (readCount < HEADER_PEEK_BYTES) {
+            val n = peekable.read(header, readCount, HEADER_PEEK_BYTES - readCount)
+            if (n <= 0) break
+            readCount += n
+        }
+        if (readCount <= 0) {
+            throw InvalidZipFormatException(isHtml = false, message = "Selected file is empty")
+        }
+        if (!ExportDownloadHelper.hasZipMagic(header, readCount)) {
+            val isHtml = ExportDownloadHelper.looksLikeHtml(header, readCount)
+            throw InvalidZipFormatException(
+                isHtml = isHtml,
+                message = if (isHtml) {
+                    "Selected file is an HTML web page, not a ZIP archive"
+                } else {
+                    "Selected file is not a valid ZIP archive"
+                },
+            )
+        }
+        peekable.unread(header, 0, readCount)
+
+        ZipInputStream(peekable).use { zip ->
             while (scannedEntries < MAX_ENTRIES) {
                 val entry = zip.nextEntry ?: break
                 scannedEntries++

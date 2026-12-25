@@ -4,8 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
-import android.app.DownloadManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -22,7 +20,6 @@ import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.SslErrorHandler
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -73,8 +70,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,14 +108,18 @@ import com.insta.fellow.debug.DebugLogger
 import com.insta.fellow.debug.DebugTag
 import com.insta.fellow.ui.debug.DebugLogSheet
 import com.insta.fellow.ui.theme.AppMonoFontFamily
+import com.insta.fellow.unfollow.ExportDownloadHelper
+import com.insta.fellow.unfollow.ExportDownloadResult
 import com.insta.fellow.unfollow.InstagramAuthHelper
 import com.insta.fellow.unfollow.QueueMode
 import com.insta.fellow.unfollow.UnfollowConfig
 import com.insta.fellow.unfollow.UnfollowStep
 import com.insta.fellow.unfollow.UnfollowViewModel
 import com.insta.fellow.unfollow.WebProfileHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -176,60 +179,83 @@ fun UnfollowBrowserScreen(
     val uiScope = rememberCoroutineScope()
     val closePopupCd = stringResource(R.string.cd_close_popup)
 
+    val openInExternalBrowser: (String) -> Unit = { targetUrl ->
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, targetUrl.toUri()).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
     val startSafeDownload: (String, String, String, String, String?) -> Unit =
         { url, userAgent, contentDisposition, mimetype, referer ->
             DebugLogger.log(
                 DebugTag.WEB,
                 "Download requested: ${InstagramAuthHelper.formatDisplayUrl(url)} (mime=$mimetype)",
             )
-            if (!url.startsWith("https://", ignoreCase = true) || !InstagramAuthHelper.isAllowedUrl(url)) {
-                viewModel.emitBlockedUrlMessage(url)
-            } else {
-                val guessedName = URLUtil.guessFileName(url, contentDisposition, mimetype)
-                val safeName = sanitizeDownloadFileName(guessedName)
-                val started = runCatching {
-                    val request = DownloadManager.Request(url.toUri()).apply {
-                        setTitle(safeName)
-                        setMimeType(mimetype.takeIf { it.isNotBlank() })
-                        val cookieHeader = runCatching {
-                            WebProfileHelper.getCookieManager(state.webProfileName).getCookie(url)
-                        }.getOrNull()
-                        if (!cookieHeader.isNullOrBlank()) {
-                            addRequestHeader("Cookie", cookieHeader)
+            val appContext = context.applicationContext
+            val webProfileName = state.webProfileName
+            uiScope.launch {
+                val safeLabel = ExportDownloadHelper.sanitizeDownloadFileName(
+                    ExportDownloadHelper.extractFileNameFromDisposition(contentDisposition)
+                        ?: url.substringBefore('?').substringAfterLast('/'),
+                )
+                snackbarHostState.showSnackbar(
+                    message = appContext.getString(R.string.msg_download_started, safeLabel),
+                    duration = SnackbarDuration.Short,
+                )
+                val outcome = withContext(Dispatchers.IO) {
+                    ExportDownloadHelper.downloadExport(
+                        context = appContext,
+                        initialUrl = url,
+                        userAgent = userAgent,
+                        contentDisposition = contentDisposition,
+                        listenerMimeType = mimetype,
+                        initialReferer = referer,
+                        webProfileName = webProfileName,
+                    )
+                }
+                when (outcome) {
+                    is ExportDownloadResult.Success -> {
+                        val msgRes = if (outcome.savedToPublicDownloads) {
+                            R.string.msg_download_complete
+                        } else {
+                            R.string.msg_download_complete_app_dir
                         }
-                        if (userAgent.isNotBlank()) {
-                            addRequestHeader("User-Agent", userAgent)
-                        }
-                        if (!referer.isNullOrBlank() && InstagramAuthHelper.isAllowedUrl(referer)) {
-                            addRequestHeader("Referer", referer)
-                        }
-                        setNotificationVisibility(
-                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
-                        )
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
-                    }
-                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                        ?: error("DownloadManager unavailable")
-                    manager.enqueue(request)
-                }.isSuccess
-
-                if (started) {
-                    uiScope.launch {
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.msg_download_started, safeName),
+                            message = appContext.getString(msgRes, outcome.fileName),
+                            duration = SnackbarDuration.Long,
                         )
                     }
-                } else {
-                    uiScope.launch {
+                    is ExportDownloadResult.Blocked -> {
+                        viewModel.emitBlockedUrlMessage(outcome.url)
+                    }
+                    is ExportDownloadResult.BlobUnsupported -> {
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.msg_download_failed),
+                            message = appContext.getString(R.string.msg_download_blob_unsupported),
+                            duration = SnackbarDuration.Long,
                         )
                     }
-                    runCatching {
-                        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    is ExportDownloadResult.NotAZip -> {
+                        val action = snackbarHostState.showSnackbar(
+                            message = appContext.getString(R.string.msg_download_not_zip),
+                            actionLabel = appContext.getString(R.string.action_open_in_browser),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (action == SnackbarResult.ActionPerformed) {
+                            openInExternalBrowser(outcome.urlForBrowser)
                         }
-                        context.startActivity(intent)
+                    }
+                    is ExportDownloadResult.Failed -> {
+                        val action = snackbarHostState.showSnackbar(
+                            message = appContext.getString(R.string.msg_download_failed_reason, outcome.detail),
+                            actionLabel = appContext.getString(R.string.action_open_in_browser),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (action == SnackbarResult.ActionPerformed) {
+                            openInExternalBrowser(outcome.urlForBrowser)
+                        }
                     }
                 }
             }
@@ -481,7 +507,8 @@ fun UnfollowBrowserScreen(
                                         }
                                         cookieManager.setAcceptThirdPartyCookies(this, true)
                                         setDownloadListener { url, ua, disposition, mime, _ ->
-                                            startSafeDownload(url, ua, disposition, mime, this.url ?: view?.url)
+                                            val popupReferer = this.url ?: view?.url
+                                            startSafeDownload(url, ua, disposition, mime, popupReferer)
                                             popupDialog.dismiss()
                                         }
                                         webChromeClient = object : WebChromeClient() {
@@ -1125,17 +1152,5 @@ private fun CompactPipStatusPill(
             )
         }
     }
-}
-
-private fun sanitizeDownloadFileName(raw: String): String {
-    val baseName = raw
-        .substringAfterLast('/')
-        .substringAfterLast('\\')
-        .replace(Regex("""[^A-Za-z0-9._()\- ]"""), "_")
-        .trim()
-    if (baseName.isEmpty() || baseName == "." || baseName == "..") {
-        return "instagram_export.zip"
-    }
-    return baseName.takeLast(120)
 }
 

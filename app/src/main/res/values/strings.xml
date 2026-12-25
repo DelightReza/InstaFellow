@@ -232,6 +232,8 @@
     <!-- Direct ZIP Import -->
     <string name="action_import_zip">Import Instagram .zip</string>
     <string name="error_zip_import">No supported Instagram export files found inside this .zip file.</string>
+    <string name="error_zip_corrupt_html">This .zip is actually a web page (failed download). Re-download it from Instagram in Chrome or Request Export.</string>
+    <string name="error_zip_corrupt">This .zip file is corrupted or incomplete. Please re-download it from Instagram.</string>
     <string name="zip_imported_summary">Imported from %1$s (%2$s)</string>
     <string name="zip_part_followers">%1$d followers</string>
     <string name="zip_part_following">%1$d following</string>
@@ -273,6 +275,12 @@
 
     <!-- WebView Export Downloads & Popups -->
     <string name="msg_download_started">Downloading %1$s\u2026</string>
+    <string name="msg_download_complete">Saved valid export to Downloads: %1$s</string>
+    <string name="msg_download_complete_app_dir">Saved verified export: %1$s</string>
+    <string name="msg_download_not_zip">Instagram sent a web page instead of a ZIP file. Try downloading in your browser or signing in again.</string>
+    <string name="msg_download_blob_unsupported">This download uses a browser blob link. Please open Request Export in your browser to download it.</string>
+    <string name="msg_download_failed_reason">Download failed (%1$s).</string>
+    <string name="action_open_in_browser">Open Browser</string>
     <string name="msg_download_failed">Could not start download in app — opening in browser.</string>
     <string name="cd_close_popup">Close verification window</string>
 

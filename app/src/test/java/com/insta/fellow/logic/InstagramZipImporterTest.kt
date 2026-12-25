@@ -73,6 +73,18 @@ class InstagramZipImporterTest {
         InstagramZipImporter.parseZip(ByteArrayInputStream(bytes))
     }
 
+    @Test
+    fun parseZip_throwsHtmlFormatErrorWhenGivenHtmlPage() {
+        val html = "<!DOCTYPE html><html><body>Please log in</body></html>".toByteArray(StandardCharsets.UTF_8)
+        var thrown: InvalidZipFormatException? = null
+        try {
+            InstagramZipImporter.parseZip(ByteArrayInputStream(html))
+        } catch (err: InvalidZipFormatException) {
+            thrown = err
+        }
+        assertTrue(thrown != null && thrown.isHtml)
+    }
+
     private fun buildZip(entries: Map<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
