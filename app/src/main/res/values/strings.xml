@@ -182,7 +182,7 @@
     <string name="cd_open_guides">Open guides and tutorial</string>
     <string name="guides_sheet_title">Guides &amp; Info</string>
     <string name="section_import_title">Import Exports</string>
-    <string name="section_import_zip_desc">Load followers, following, and follow requests from your Instagram .zip export.</string>
+    <string name="section_import_zip_desc">Load followers and following from your Instagram .zip export.</string>
     <string name="section_manual_files_title">Followers &amp; Following</string>
     <string name="section_manual_files_desc">Or load HTML or JSON export files individually.</string>
     <string name="section_results_title">Non-Followers Results</string>

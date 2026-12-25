@@ -187,25 +187,20 @@ class FollowerCheckerViewModel(application: Application) : AndroidViewModel(appl
                     if (parsed.hasFollowingFile) {
                         add(app.getString(R.string.zip_part_following, parsed.following.size))
                     }
-                    if (parsed.pendingFollowRequests.isNotEmpty()) {
-                        add(app.getString(R.string.zip_part_pending, parsed.pendingFollowRequests.size))
-                    }
-                    if (parsed.recentFollowRequests.isNotEmpty()) {
-                        add(app.getString(R.string.zip_part_recent, parsed.recentFollowRequests.size))
-                    }
-                    if (parsed.recentlyUnfollowed.isNotEmpty()) {
-                        add(app.getString(R.string.zip_part_unfollowed, parsed.recentlyUnfollowed.size))
-                    }
                 }
-                _messages.emit(
-                    UiMessage.Text(
-                        app.getString(
-                            R.string.zip_imported_summary,
-                            zipName,
-                            parts.joinToString(", "),
+                if (parts.isNotEmpty()) {
+                    _messages.emit(
+                        UiMessage.Text(
+                            app.getString(
+                                R.string.zip_imported_summary,
+                                zipName,
+                                parts.joinToString(", "),
+                            ),
                         ),
-                    ),
-                )
+                    )
+                } else {
+                    _messages.emit(UiMessage.Text(app.getString(R.string.error_zip_import)))
+                }
             }.onFailure {
                 _uiState.update { it.copy(isImportingZip = false) }
                 _messages.emit(UiMessage.Text(app.getString(R.string.error_zip_import)))

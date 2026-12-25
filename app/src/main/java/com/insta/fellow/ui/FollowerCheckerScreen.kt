@@ -43,11 +43,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImportExport
-import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -104,8 +102,6 @@ import com.insta.fellow.ui.components.BackupRestoreSheet
 import com.insta.fellow.ui.components.DisabledAccountsSheet
 import com.insta.fellow.ui.components.ExceptionListSheet
 import com.insta.fellow.ui.components.FileUploadCard
-import com.insta.fellow.ui.components.FollowRequestsSheet
-import com.insta.fellow.ui.components.FollowRequestsTab
 import com.insta.fellow.ui.components.GuidesSheet
 import com.insta.fellow.ui.components.OutputBox
 import com.insta.fellow.ui.components.WebIconButton
@@ -131,7 +127,6 @@ fun FollowerCheckerScreen(
     maxPerSession: Int = com.insta.fellow.unfollow.UnfollowConfig.MAX_UNFOLLOWS_PER_SESSION,
     cooldownBaseSeconds: Int = com.insta.fellow.unfollow.UnfollowConfig.COOLDOWN_DEFAULT_BASE_SEC,
     onOpenUnfollowBrowser: () -> Unit = {},
-    onOpenCancelRequestsBrowser: () -> Unit = {},
     onOpenWebBrowser: () -> Unit = {},
     onOpenRequestExport: () -> Unit = {},
     onBackupRestored: () -> Unit = {},
@@ -152,11 +147,7 @@ fun FollowerCheckerScreen(
     var pendingBackupImport by remember { mutableStateOf<AppBackupData?>(null) }
     var showGuidesSheet by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
-    var showRequestsSheet by remember { mutableStateOf(false) }
-    var pendingExportList by remember { mutableStateOf<List<String>>(emptyList()) }
-    var pendingExportFilename by remember { mutableStateOf("list.txt") }
     var searchQuery by remember { mutableStateOf("") }
-    var pendingSearchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.diff == null) {
         if (uiState.diff == null) {
@@ -164,19 +155,10 @@ fun FollowerCheckerScreen(
         }
     }
 
-    LaunchedEffect(uiState.pendingFollowRequests.isEmpty()) {
-        if (uiState.pendingFollowRequests.isEmpty()) {
-            pendingSearchQuery = ""
-        }
-    }
-
     val openLinkErrorMsg = stringResource(R.string.error_open_link)
     val clipboardLabel = stringResource(R.string.clipboard_label)
     val defaultExportFilename = stringResource(R.string.default_export_filename)
     val defaultBackupFilename = stringResource(R.string.backup_default_filename)
-    val defaultPendingFilename = stringResource(R.string.default_pending_filename)
-    val defaultRecentFilename = stringResource(R.string.default_recent_filename)
-    val defaultRecentlyUnfollowedFilename = stringResource(R.string.default_recently_unfollowed_filename)
 
     val followersPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -225,22 +207,6 @@ fun FollowerCheckerScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.onZipSelected(uri)
-        }
-    }
-
-    val requestsPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            viewModel.onFollowRequestFilesSelected(uris)
-        }
-    }
-
-    val requestListExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain"),
-    ) { uri ->
-        if (uri != null && pendingExportList.isNotEmpty()) {
-            viewModel.saveUserListToUri(uri, pendingExportList, pendingExportFilename)
         }
     }
 
@@ -751,325 +717,6 @@ fun FollowerCheckerScreen(
                     }
                 }
 
-                // Follow Requests Card (placed directly before Non-Followers Results)
-                val pendingReqCount = uiState.pendingFollowRequests.size
-                val recentReqCount = uiState.recentFollowRequests.size
-                val unfollowedReqCount = uiState.recentlyUnfollowed.size
-                val hasAnyRequestData = pendingReqCount > 0 || recentReqCount > 0 || unfollowedReqCount > 0
-
-                ElevatedCard(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = colors.surfaceContainerLow,
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("follow_requests_card"),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PersonAddAlt1,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.follow_requests_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.onSurface,
-                                )
-                            }
-
-                            if (pendingReqCount > 0) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = colors.secondaryContainer,
-                                ) {
-                                    Text(
-                                        text = if (pendingReqCount == 1) {
-                                            stringResource(R.string.pending_requests_badge_one)
-                                        } else {
-                                            stringResource(R.string.pending_requests_badge_many, pendingReqCount)
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = if (recentReqCount > 0 || unfollowedReqCount > 0) {
-                                stringResource(
-                                    R.string.follow_requests_secondary_stats,
-                                    recentReqCount,
-                                    unfollowedReqCount,
-                                )
-                            } else {
-                                stringResource(R.string.follow_requests_empty_hint)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-
-                        OutlinedButton(
-                            onClick = { requestsPicker.launch(SUPPORTED_MIME_TYPES) },
-                            enabled = !uiState.isImportingRequests,
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("upload_requests_button"),
-                        ) {
-                            if (uiState.isImportingRequests) {
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.UploadFile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.action_upload_requests_file),
-                                style = MaterialTheme.typography.labelLarge,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-
-                        if (hasAnyRequestData) {
-                            FilledTonalButton(
-                                onClick = { showRequestsSheet = true },
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("home_follow_requests_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PersonAddAlt1,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.action_view_all_request_tabs),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Separate Pending Follow Requests Results Card
-                val trimmedPendingSearch = pendingSearchQuery.trim().removePrefix("@")
-                val filteredPending = remember(uiState.pendingFollowRequests, trimmedPendingSearch) {
-                    if (trimmedPendingSearch.isEmpty()) {
-                        uiState.pendingFollowRequests
-                    } else {
-                        uiState.pendingFollowRequests.filter {
-                            it.contains(trimmedPendingSearch, ignoreCase = true)
-                        }
-                    }
-                }
-
-                ElevatedCard(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = colors.surfaceContainerLow,
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pending_requests_results_card"),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.section_pending_results_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                            )
-
-                            if (pendingReqCount > 0) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = colors.secondaryContainer,
-                                    ) {
-                                        Text(
-                                            text = when {
-                                                trimmedPendingSearch.isNotEmpty() -> "${filteredPending.size}/$pendingReqCount"
-                                                pendingReqCount == 1 -> stringResource(R.string.pending_requests_badge_one)
-                                                else -> stringResource(R.string.pending_requests_badge_many, pendingReqCount)
-                                            },
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.onSecondaryContainer,
-                                            maxLines = 1,
-                                            modifier = Modifier
-                                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                                                .testTag("pending_results_count_text"),
-                                        )
-                                    }
-
-                                    TextButton(
-                                        onClick = { viewModel.clearPendingFollowRequests() },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("clear_pending_requests_button"),
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.action_clear),
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (pendingReqCount > 0) {
-                            OutlinedTextField(
-                                value = pendingSearchQuery,
-                                onValueChange = { pendingSearchQuery = it },
-                                placeholder = { Text(stringResource(R.string.search_pending_hint)) },
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = stringResource(R.string.search_compare_label),
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (pendingSearchQuery.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = { pendingSearchQuery = "" },
-                                            modifier = Modifier.testTag("clear_pending_search_button"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = stringResource(R.string.cd_clear_search),
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pending_search_input"),
-                            )
-                        }
-
-                        OutputBox(
-                            usernames = filteredPending,
-                            copiedUsername = uiState.copiedUsername,
-                            onOpenProfile = { username ->
-                                openUrl("https://www.instagram.com/$username/")
-                            },
-                            onCopyUsername = copyUsername,
-                            onRemoveAccount = { filteredIndex ->
-                                filteredPending.getOrNull(filteredIndex)?.let { username ->
-                                    viewModel.removePendingRequestByUsername(username)
-                                }
-                            },
-                            showExceptionAction = false,
-                            emptyIcon = Icons.Rounded.PersonAddAlt1,
-                            boxTestTag = "pending_results_output_box",
-                            tagPrefix = "pending_",
-                            emptyMessage = if (trimmedPendingSearch.isNotEmpty()) {
-                                stringResource(R.string.results_no_match)
-                            } else {
-                                stringResource(R.string.pending_results_empty_hint)
-                            },
-                        )
-
-                        if (pendingReqCount > 0) {
-                            Button(
-                                onClick = onOpenCancelRequestsBrowser,
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .testTag("home_cancel_requests_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PersonRemove,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.action_cancel_pending_button),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    pendingExportList = uiState.pendingFollowRequests
-                                    pendingExportFilename = defaultPendingFilename
-                                    requestListExportLauncher.launch(defaultPendingFilename)
-                                },
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .testTag("download_pending_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.action_download),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // Results Dashboard Card
                 val diff = uiState.diff
                 val trimmedSearch = searchQuery.trim().removePrefix("@")
@@ -1329,7 +976,6 @@ fun FollowerCheckerScreen(
             nonFollowersCount = uiState.diff?.size ?: 0,
             exceptionsCount = uiState.exceptionList.size,
             deletedCount = uiState.disabledAccounts.size,
-            pendingRequestsCount = uiState.pendingFollowRequests.size,
             activityLogCount = activityLog.size,
             maxPerSession = maxPerSession,
             cooldownBaseSeconds = cooldownBaseSeconds,
@@ -1345,43 +991,6 @@ fun FollowerCheckerScreen(
         )
     }
 
-    if (showRequestsSheet) {
-        FollowRequestsSheet(
-            pendingRequests = uiState.pendingFollowRequests,
-            recentRequests = uiState.recentFollowRequests,
-            recentlyUnfollowed = uiState.recentlyUnfollowed,
-            copiedUsername = uiState.copiedUsername,
-            onCancelPendingQueue = onOpenCancelRequestsBrowser,
-            onOpenProfile = { username -> openUrl("https://www.instagram.com/$username/") },
-            onCopyUsername = copyUsername,
-            onRemoveItem = { tab, username ->
-                when (tab) {
-                    FollowRequestsTab.PENDING -> viewModel.removePendingRequestByUsername(username)
-                    FollowRequestsTab.RECENT -> viewModel.removeRecentRequestByUsername(username)
-                    FollowRequestsTab.UNFOLLOWED -> viewModel.removeRecentlyUnfollowedByUsername(username)
-                }
-            },
-            onExportTab = { tab, items ->
-                val filename = when (tab) {
-                    FollowRequestsTab.PENDING -> defaultPendingFilename
-                    FollowRequestsTab.RECENT -> defaultRecentFilename
-                    FollowRequestsTab.UNFOLLOWED -> defaultRecentlyUnfollowedFilename
-                }
-                pendingExportList = items
-                pendingExportFilename = filename
-                requestListExportLauncher.launch(filename)
-            },
-            onClearTab = { tab ->
-                when (tab) {
-                    FollowRequestsTab.PENDING -> viewModel.clearPendingFollowRequests()
-                    FollowRequestsTab.RECENT -> viewModel.clearRecentFollowRequests()
-                    FollowRequestsTab.UNFOLLOWED -> viewModel.clearRecentlyUnfollowed()
-                }
-            },
-            onDismiss = { showRequestsSheet = false },
-        )
-    }
-
     pendingBackupImport?.let { backupData ->
         AlertDialog(
             onDismissRequest = { pendingBackupImport = null },
@@ -1389,11 +998,10 @@ fun FollowerCheckerScreen(
             text = {
                 Text(
                     stringResource(
-                        R.string.backup_import_dialog_summary_ext,
+                        R.string.backup_import_dialog_summary,
                         backupData.nonFollowers.size,
                         backupData.exceptionList.size,
                         backupData.disabledAccounts.size,
-                        backupData.pendingFollowRequests.size,
                         backupData.activityLog.size,
                         backupData.maxPerSession,
                         backupData.cooldownBaseSeconds,
